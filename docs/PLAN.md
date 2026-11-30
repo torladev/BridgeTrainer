@@ -33,15 +33,15 @@ det ordentlig.
 
 ## 2. Budsystem
 
-Du spurte om jeg kan lese skjermen din når du åpner Funbridge. Det kan jeg ikke fra denne
-skyøkten, og Funbridge kjører nok på telefonen din uansett. Det enkleste er at du
-**tar et skjermbilde av budsysteminnstillingen i Funbridge og sender det her i chatten**,
-eller skriver navnet på systemet.
+Appen følger budsystemet ditt fra Funbridge, hentet fra skjermbilder av innstillingene.
+Hele systemet står i [BUDSYSTEM.md](BUDSYSTEM.md).
 
-Imens bygger vi på et **5-korts major-grunnlag** (1NT = 15–17, sterk 2♣, Stayman og
-overføringer). Det er felles for Norsk Standard, SAYC og fransk standard, og ligger nær
-det Funbridge-robotene byr. Budsystemet legges i egne datafiler, så det er lett å bytte
-eller justere når vi vet nøyaktig hva du bruker.
+Kort sagt: 5-korts major, 1♦ lover 4 kort, 11 hp for å åpne, 1NT 15–17, sterk 2♣
+(18–23), Multi 2♦, svake 2♥/2♠, 2NT 20–21, Stayman og overføringer (også til minor),
+Smolen, ess-svar på 2♣, Blackwood 30/41, negativ dobling og supportdobling.
+Det brukes ikke 2/1-utgangskrav, 4. farge krav, splinter, Michaels eller omvendt minor.
+
+Budsystemet ligger i egne datafiler, så det er lett å justere senere.
 
 ---
 
@@ -278,6 +278,6 @@ Hver fase gir noe du kan bruke med en gang.
 ---
 
 ## 8. Neste steg
-1. Send skjermbilde eller navn på budsystemet ditt i Funbridge.
+1. ~~Send skjermbilde av budsystemet i Funbridge~~ – gjort, se BUDSYSTEM.md.
 2. (Valgfritt) En rask klikkbar designskisse av budboksen og bordet som artefakt.
 3. Start på fase 0 og 1 i dette repoet.
