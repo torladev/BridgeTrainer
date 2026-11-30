@@ -14,6 +14,8 @@ interface Props {
   /** Hender som vises med forsiden opp (spilte kort vises alltid). */
   faceUp: Seat[];
   onPlay: (seat: Seat, card: Card) => void;
+  /** Trykk på bordet (brukes for å gå videre til neste stikk). */
+  onTap?: () => void;
   children?: ReactNode;
 }
 
@@ -21,7 +23,7 @@ const SEATS: Seat[] = ['N', 'E', 'S', 'W'];
 const key = (s: Seat, c: Card) => `${s}${c.suit}${c.rank}`;
 
 /** Filtbordet med alle 52 kort. Kortene glir fra hånden til midten og samles inn av vinneren. */
-export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPlay, children }: Props) {
+export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPlay, onTap, children }: Props) {
   const felt = useRef<HTMLDivElement>(null);
   const els = useRef(new Map<string, HTMLDivElement>());
   const [size, setSize] = useState({ W: 0, H: 0 });
@@ -104,7 +106,7 @@ export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPl
 
   return (
     <div className="rail">
-      <div className="felt cardtable" ref={felt}>
+      <div className={`felt cardtable${onTap ? ' tappable' : ''}`} ref={felt} onClick={onTap}>
         {SEATS.map((s) =>
           p.deal[s].map((c) => {
             const played = p.plays.some((x) => x.seat === s && sameCard(x.card, c));

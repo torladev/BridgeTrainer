@@ -227,3 +227,4 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .lhand figcaption { color: #cfe0d6; font-size: 14px; margin-top: 4px; }
 .ltip { background: light-dark(#f3ead2, #2a2716); border-left: 4px solid var(--brass); padding: 10px 12px; border-radius: 8px; }
 .linkish { color: inherit; text-decoration: underline; padding: 0; }
+.felt.tappable { cursor: pointer; }

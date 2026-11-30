@@ -44,10 +44,11 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext }: Props) {
   const legal = userTurn ? legalCards(p, seat) : [];
 
   useEffect(() => {
-    if (!waiting) return;
-    const id = setTimeout(() => setCollected(completed), auto ? 400 : 900);
+    if (!waiting || auto) return;
+    const id = setTimeout(() => setCollected(completed), 900);
     return () => clearTimeout(id);
   }, [waiting, completed, auto]);
+  const nextTrick = () => { if (waiting) setCollected(completed); };
 
   // Kontrakten er sikret når dere har tatt nok stikk
   useEffect(() => {
@@ -66,7 +67,7 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext }: Props) {
     let live = true;
     bestCards(p).then((cs) => {
       if (!live) return;
-      setTimeout(() => live && setP((old) => ({ ...old, plays: [...old.plays, { seat, card: cs[cs.length - 1] }] })), auto ? 250 : 550);
+      setTimeout(() => live && setP((old) => ({ ...old, plays: [...old.plays, { seat, card: cs[cs.length - 1] }] })), 600);
     });
     return () => { live = false; };
   }, [p, phase, waiting, seat, auto]);
@@ -171,7 +172,7 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext }: Props) {
 
   return (
     <section className="view" id="v-play">
-      <CardTable p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hintCards} faceUp={['N', 'S']} onPlay={play}>
+      <CardTable p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hintCards} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined}>
         <div className="sheet" style={{ bottom: 'calc(var(--ch) + 40px)' }}>{sheet()}</div>
       </CardTable>
       <div className="playbar">
@@ -180,12 +181,19 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext }: Props) {
           <span>Dere {ns} av {need}</span>
         </div>
         <p className="pstatus">
-          {phase === 'checking' ? 'Sjekker …' : userTurn ? `Din tur: spill fra ${SEAT_NAME[seat]}${seat === 'N' ? ' (blindemann)' : ''}` : phase === 'play' ? `${SEAT_NAME[seat]} tenker …` : puzzle.technique}
+          {auto && waiting && phase === 'play' ? 'Trykk på bordet for neste stikk' : phase === 'checking' ? 'Sjekker …' : userTurn ? `Din tur: spill fra ${SEAT_NAME[seat]}${seat === 'N' ? ' (blindemann)' : ''}` : phase === 'play' ? `${SEAT_NAME[seat]} tenker …` : puzzle.technique}
         </p>
         <div className="acts">
           <button className="btn ghost" disabled={phase !== 'play'} onClick={() => setShowHint(true)}>Hint</button>
           <button className="btn ghost" disabled={phase !== 'play'} onClick={() => { setShowSolution(true); setAssisted(true); }}>Løsning</button>
-          <button className="btn ghost" disabled={phase !== 'play' || auto} onClick={() => { setAuto(true); setAssisted(true); }}>Spill resten</button>
+          {auto ? (
+            <>
+              <button className="btn brass" disabled={!waiting} onClick={nextTrick}>Neste stikk</button>
+              <button className="btn ghost" onClick={() => { setAuto(false); nextTrick(); }}>Spill selv</button>
+            </>
+          ) : (
+            <button className="btn ghost" disabled={phase !== 'play'} onClick={() => { setAuto(true); setAssisted(true); }}>Spill resten</button>
+          )}
         </div>
       </div>
     </section>

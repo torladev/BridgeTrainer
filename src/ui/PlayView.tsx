@@ -33,23 +33,24 @@ export function PlayView({ initial, help, contractCall, onDone }: Props) {
     setP((old) => ({ ...old, plays: [...old.plays, { seat: s, card }] }));
   };
 
-  // Samle inn stikket etter en kort pause
+  // Samle inn stikket etter en kort pause. Når appen spiller for deg, venter den på at du trykker.
   useEffect(() => {
-    if (!waiting) return;
-    const id = setTimeout(() => setCollected(completed), auto ? 450 : 1000);
+    if (!waiting || auto) return;
+    const id = setTimeout(() => setCollected(completed), 1000);
     return () => clearTimeout(id);
   }, [waiting, completed, auto]);
+  const nextTrick = () => { if (waiting) setCollected(completed); };
 
   // Robotene spiller, og «spill resten» bruker beste kort
   useEffect(() => {
     if (over || waiting) return;
     if (seat === 'E' || seat === 'W') {
-      const id = setTimeout(() => play(seat, robotCard(p, seat)), auto ? 250 : 650);
+      const id = setTimeout(() => play(seat, robotCard(p, seat)), 650);
       return () => clearTimeout(id);
     }
     if (auto) {
       let live = true;
-      bestCards(p).then((cs) => live && setTimeout(() => live && play(seat, cs[0]), 250));
+      bestCards(p).then((cs) => live && setTimeout(() => live && play(seat, cs[0]), 650));
       return () => { live = false; };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,7 +60,9 @@ export function PlayView({ initial, help, contractCall, onDone }: Props) {
   const ew = completed - ns;
   const level = Number(contractCall[0]);
   const need = level + 6;
-  const status = over
+  const status = auto && waiting
+    ? 'Trykk på bordet for neste stikk'
+    : over
     ? ns >= need
       ? `Ferdig: ${ns} stikk – kontrakten står${ns > need ? ` med ${ns - need} overstikk` : ''}.`
       : `Ferdig: ${ns} stikk – ${need - ns} bet.`
@@ -69,7 +72,7 @@ export function PlayView({ initial, help, contractCall, onDone }: Props) {
 
   return (
     <section className="view" id="v-play">
-      <CardTable p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hint} faceUp={['N', 'S']} onPlay={play} />
+      <CardTable p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hint} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined} />
       <div className="playbar">
         <div className="pinfo">
           <span className="pcontract"><BidText call={contractCall} /> {SEAT_NAME[declarer]}</span>
@@ -77,12 +80,17 @@ export function PlayView({ initial, help, contractCall, onDone }: Props) {
         </div>
         <p className="pstatus">{status}</p>
         <div className="acts">
-          {over ? (
+          {over && !waiting ? (
             <button className="btn brass" onClick={() => onDone(p)}>Se gjennomgang</button>
+          ) : auto ? (
+            <>
+              <button className="btn brass" disabled={!waiting} onClick={nextTrick}>Neste stikk</button>
+              <button className="btn ghost" onClick={() => { setAuto(false); nextTrick(); }}>Spill selv</button>
+            </>
           ) : (
             <>
               {help && <button className="btn ghost" disabled={!userTurn} onClick={() => bestCards(p).then(setHint)}>Hint</button>}
-              <button className="btn ghost" disabled={auto} onClick={() => setAuto(true)}>Spill resten for meg</button>
+              <button className="btn ghost" onClick={() => setAuto(true)}>Spill resten for meg</button>
             </>
           )}
         </div>
