@@ -1,0 +1,62 @@
+import { THEMES, type ThemeId } from '../bidding/practice';
+
+export interface Settings {
+  help: boolean;
+  showHp: boolean;
+}
+export type Progress = Partial<Record<ThemeId, { n: number; ok: number }>>;
+
+interface Props {
+  progress: Progress;
+  settings: Settings;
+  onSettings: (s: Settings) => void;
+  onStart: (t: ThemeId) => void;
+}
+
+export function Home({ progress, settings, onSettings, onStart }: Props) {
+  const total = Object.values(progress).reduce((a, p) => ({ n: a.n + (p?.n ?? 0), ok: a.ok + (p?.ok ?? 0) }), { n: 0, ok: 0 });
+  return (
+    <section className="view" id="v-home">
+      <div className="hero">
+        <div>
+          <div>
+            <h1>Øv på budgivning</h1>
+            <p>
+              Du sitter Syd med en robot som makker. Trykk på et bud for å se hva det betyr før du melder.
+              {total.n > 0 && ` Så langt har ${total.ok} av ${total.n} bud stemt med systemet.`}
+            </p>
+          </div>
+          <button className="btn brass" onClick={() => onStart('blandet')}>Del ut ny hånd</button>
+        </div>
+      </div>
+      {THEMES.map((t) => {
+        const p = progress[t.id];
+        const pct = p && p.n ? Math.round((p.ok / p.n) * 100) : 0;
+        return (
+          <button key={t.id} className="tile" onClick={() => onStart(t.id)}>
+            <span className="ic bk" />
+            <h3>{t.title}</h3>
+            <p>{t.desc}{p?.n ? ` ${p.ok} av ${p.n} riktige.` : ''}</p>
+            <span className="meter"><i style={{ width: `${pct}%` }} /></span>
+          </button>
+        );
+      })}
+      <div className="tile soon" aria-disabled="true">
+        <span className="ic bk" />
+        <h3>Spill hele spill</h3>
+        <p>Spilleføring med analyse kommer i neste versjon.</p>
+      </div>
+      <div className="settings">
+        <label>
+          <input type="checkbox" id="opt-help" checked={settings.help} onChange={(e) => onSettings({ ...settings, help: e.target.checked })} />
+          Forklaring og tilbakemelding underveis
+        </label>
+        <label>
+          <input type="checkbox" id="opt-hp" checked={settings.showHp} onChange={(e) => onSettings({ ...settings, showHp: e.target.checked })} />
+          Vis hp for hånden min
+        </label>
+      </div>
+      <p className="foot">Budsystem: 5-korts major, 1NT 15–17, sterk 2♣, Multi 2♦ – som i Funbridge-innstillingene dine.</p>
+    </section>
+  );
+}

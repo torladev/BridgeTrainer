@@ -33,15 +33,15 @@ det ordentlig.
 
 ## 2. Budsystem
 
-Du spurte om jeg kan lese skjermen din når du åpner Funbridge. Det kan jeg ikke fra denne
-skyøkten, og Funbridge kjører nok på telefonen din uansett. Det enkleste er at du
-**tar et skjermbilde av budsysteminnstillingen i Funbridge og sender det her i chatten**,
-eller skriver navnet på systemet.
+Appen følger budsystemet ditt fra Funbridge, hentet fra skjermbilder av innstillingene.
+Hele systemet står i [BUDSYSTEM.md](BUDSYSTEM.md).
 
-Imens bygger vi på et **5-korts major-grunnlag** (1NT = 15–17, sterk 2♣, Stayman og
-overføringer). Det er felles for Norsk Standard, SAYC og fransk standard, og ligger nær
-det Funbridge-robotene byr. Budsystemet legges i egne datafiler, så det er lett å bytte
-eller justere når vi vet nøyaktig hva du bruker.
+Kort sagt: 5-korts major, 1♦ lover 4 kort, 11 hp for å åpne, 1NT 15–17, sterk 2♣
+(18–23), Multi 2♦, svake 2♥/2♠, 2NT 20–21, Stayman og overføringer (også til minor),
+Smolen, ess-svar på 2♣, Blackwood 30/41, negativ dobling og supportdobling.
+Det brukes ikke 2/1-utgangskrav, 4. farge krav, splinter, Michaels eller omvendt minor.
+
+Budsystemet ligger i egne datafiler, så det er lett å justere senere.
 
 ---
 
@@ -59,12 +59,42 @@ eller justere når vi vet nøyaktig hva du bruker.
 - Temaøvelser: «Åpningsbud», «Svar på 1NT», «Stayman», «Overføringer», «Gjenmelding»
   osv. Kortene deles slik at temaet faktisk oppstår.
 
-### 3.2 Spill hele spill
-- Bud og spill hele spillet mot tre roboter (du er alltid Syd, eller spillefører hvis
-  makker blir blindemann – du styrer begge hender).
-- **Analyse etterpå**, kort for kort: «Dette kortet kostet ett stikk – ♠K var bedre.»
-  Stikk-for-stikk-tidslinje der du kan spole frem og tilbake.
-- Resultat sammenlignet med «par» (beste mulige resultat for begge parter).
+### 3.2 Spill hele spill – med gjennomgang etterpå
+Du byr og spiller et helt spill fra start til slutt, som på Funbridge. Etterpå får du
+**én samlet gjennomgang av både budrunden og spilleføringen i akkurat det spillet**.
+
+**Under spillet**
+- Bud og spill mot tre roboter. Du sitter Syd. Blir makker spillefører, spiller du
+  begge hendene, slik at du alltid får øve på spilleføring.
+- Du velger hvor mye hjelp du vil ha mens du spiller:
+  - **Med hjelp:** budforklaringer i budboksen, som i budøvelsene.
+  - **Uten hjelp («som på Funbridge»):** ingen forklaringer eller hint underveis. Du
+    får bare tilbakemelding etterpå. Robotenes bud kan du fortsatt trykke på for å se
+    hva de betyr, som på Funbridge.
+- Du kan når som helst trykke «Gi opp resten» (claim) eller la appen spille ferdig.
+
+**Gjennomgang etterpå – samme spill, i rekkefølge**
+1. **Oppsummering:** kontrakt, resultat, hva som var mulig (beste kontrakt og «par»),
+   og de 2–3 viktigste tipsene fra spillet øverst.
+2. **Budrunden:** hele budrunden vist bud for bud med alle fire hender synlige. Hvert
+   av budene dine får riktig / akseptabelt / feil og en kort begrunnelse. Der du bød
+   feil, vises det anbefalte budet og hvordan budrunden kunne fortsatt
+   (f.eks. «Med 3♥ hadde makker meldt 4♥»).
+3. **Utspill og plan:** var utspillet bra? Som spillefører: hvor mange sikre stikk
+   og tapere hadde du, og hva burde planen vært («Trumf ruter-taperen på blindemann
+   før du trekker trumf»)?
+4. **Spilleføringen stikk for stikk:** en tidslinje du kan spole frem og tilbake.
+   Kort som kostet stikk markeres, med det bedre kortet og en forklaring. Analysen
+   skiller mellom klare feil og kort som bare var dårlige med akkurat denne
+   fordelingen.
+5. **Hva nå?**
+   - **Spill samme spill på nytt:** prøv igjen med det du har lært (samme kort,
+     samme roboter).
+   - **Øv på temaet:** f.eks. 5 budøvelser om «høyning med 4-korts støtte».
+   - **Neste spill.**
+
+Alle spill lagres i en **spillhistorikk**, så du kan gå tilbake og se gjennomgangen
+igjen senere.
 
 ### 3.3 Spilleføringsoppgaver
 - Kuraterte oppgaver: «Du spiller 4♠. Vest spiller ut ♥K. Legg en plan.»
@@ -210,29 +240,53 @@ Budboksen er delt i to trykk (trinn → farge) så knappene blir store nok for t
 
 ```
 ┌───────────────────────────────┐
-│ Gjennomgang          4♠ S  +1 │
+│ Gjennomgang         4♠ av S  =│
+│ 10 stikk – 11 var mulig       │
 ├───────────────────────────────┤
-│ Budgivning                    │
+│ Viktigst fra dette spillet    │
+│  • Høyn til 3♠ med 4-korts    │
+│    støtte og 11 hp            │
+│  • Trumf tapere før du        │
+│    trekker trumf              │
+├───────────────────────────────┤
+│ Budrunden          [ Vis alt ]│
 │  ✓ 1♠   Riktig                │
 │  ! 2♠   Akseptabelt – 3♠ var  │
 │         bedre med 4-korts     │
 │         støtte og 11 hp.      │
 ├───────────────────────────────┤
-│ Spilleføring    10 av 11 mulige│
+│ Spilleføringen  [ Tidslinje ] │
 │  Stikk 3: ♦K kostet et stikk. │
 │  Bedre: trumf ruter-taperen   │
 │  på blindemann først.         │
-│  [ Vis stikket ]              │
 ├───────────────────────────────┤
-│ [ Spill neste ]  [ Øv på tema ]│
+│ [ Spill på nytt ] [ Neste ]   │
+│ [ Øv på temaet ]              │
 └───────────────────────────────┘
 ```
 
 På PC vises bordet til venstre og forklaring/analyse som en fast kolonne til høyre.
 
+### Oppdatert etter designskissen
+Skisse: https://claude.ai/artifact/WNm3pqor2SK1XPFa4R937A (privat lenke).
+- **Alt på én skjerm, uten scrolling:** bordet fyller skjermen, og budboksen ligger i bunnen.
+  Forklaringen dukker opp som et kort over bordet. Gjennomgangen er delt i fanene
+  Tips, Budrunden og Spilleføringen.
+- **Ekte bord:** filtbord med treramme. Kortene vifter seg ut i hånden, og spilte kort
+  legges på bordet.
+- **Kortbakside med selburose:** åttebladet stjerne i hvitt og messing på dyp rød bunn,
+  med ramme.
+- **Budboks av tre:** trinn-faner, budkort med hele budet (f.eks. «1♠») og grønn Pass,
+  rød Dobl og blå Redobl, som i en ekte budboks. Kortet du velger, løftes og vippes opp
+  på bordet.
+- **Bevegelse:** kortene deles ut med animasjon, og robotenes budkort glir inn fra
+  plassen sin. Animasjonene slås av når «redusert bevegelse» er på.
+- Kortene bruker norske valører: E, K, D, Kn.
+
 ### Prinsipper
 - **Én ting å se på om gangen:** bordet er i fokus, forklaringer kommer når du ber om dem.
-- **Lær mens du byr:** forklaringen vises *før* du forplikter deg – det er hele poenget.
+- **Lær mens du byr – eller test deg selv:** i øvelser vises forklaringen *før* du
+  forplikter deg. I «uten hjelp» spiller du som på Funbridge og lærer av gjennomgangen etterpå.
 - **Ærlig tilbakemelding:** riktig/akseptabelt/feil, alltid med en kort begrunnelse
   i vanlig norsk, ikke bare et fasitbud.
 - **Bevegelse bare når du gjør noe:** budkortet som løftes, kortet som spilles til
@@ -258,9 +312,13 @@ Hver fase gir noe du kan bruke med en gang.
 - Budboks med forklaring før du sender, robotmakker, fasit-gjennomgang.
 - Double dummy-tabell for «beste kontrakt».
 
-**Fase 2 – Spill hele spill**
+**Fase 2 – Spill hele spill med gjennomgang**
 - Spillmotor (følge farge, stikk, poengberegning).
-- DDS i WebAssembly, robotspill, kort-for-kort-analyse med tidslinje.
+- DDS i WebAssembly, robotspill.
+- Valg mellom «med hjelp» og «uten hjelp» under spillet.
+- Samlet gjennomgang av budrunden og spilleføringen i samme spill: oppsummering,
+  bud for bud, utspill og plan, tidslinje stikk for stikk.
+- «Spill samme spill på nytt» og spillhistorikk.
 
 **Fase 3 – Spilleføringsoppgaver og utspill**
 - Format for oppgaver + de første ~30 håndlagde oppgavene fordelt på teknikker.
@@ -277,7 +335,17 @@ Hver fase gir noe du kan bruke med en gang.
 
 ---
 
-## 8. Neste steg
-1. Send skjermbilde eller navn på budsystemet ditt i Funbridge.
+## 8. Status
+
+- **Fase 0 – ferdig:** Vite + React + TypeScript, design-tokens, bord med vifte-hender og
+  utdelingsanimasjon, selburose-kort, publisering via GitHub Actions.
+- **Fase 1 – første versjon ferdig:** budmotor for budgivning uten innmelding (åpninger, svar
+  på 1 i farge, 1NT med Stayman/overføringer/Smolen, 2♣ med ess-svar, Multi, svake tobud,
+  2NT, åpners gjenmelding, Blackwood 30/41) og vurderingsbud for resten. Fem øvingstemaer,
+  budboks med forklaring før du melder, tilbakemelding etter hvert bud og gjennomgang.
+  Motstanderne er stille i denne versjonen. Double dummy-tabellen kommer i fase 2.
+
+## 9. Neste steg
+1. ~~Send skjermbilde av budsystemet i Funbridge~~ – gjort, se BUDSYSTEM.md.
 2. (Valgfritt) En rask klikkbar designskisse av budboksen og bordet som artefakt.
 3. Start på fase 0 og 1 i dette repoet.

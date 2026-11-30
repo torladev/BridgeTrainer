@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { type Hand, type Suit, handInfo } from '../engine/cards';
+import { type Auction, isFinished, toAct, contract } from '../engine/auction';
+import { chooseCall, evaluateCall, explainCall } from './engine';
+import { THEMES, newSession } from './practice';
+
+/** 'AQ85.KJ4.76.QT93' = spar.hjerter.ruter.kløver */
+function hand(s: string): Hand {
+  const ranks: Record<string, number> = { A: 14, K: 13, Q: 12, J: 11, T: 10 };
+  const suits: Suit[] = ['S', 'H', 'D', 'C'];
+  return s.split('.').flatMap((part, i) => [...part].map((ch) => ({ suit: suits[i], rank: ranks[ch] ?? Number(ch) })));
+}
+const open = (h: string) => chooseCall({ dealer: 'S', calls: [] }, hand(h)).call;
+const respond = (opening: string, h: string) => chooseCall({ dealer: 'N', calls: [opening, 'P'] }, hand(h)).call;
+
+describe('håndvurdering', () => {
+  it('teller honnørpoeng og fordeling', () => {
+    const h = handInfo(hand('AQ85.KJ4.76.QT93'));
+    expect(h.hp).toBe(12);
+    expect(h.len).toEqual({ S: 4, H: 3, D: 2, C: 4 });
+    expect(h.balanced).toBe(true);
+  });
+});
+
+describe('åpningsbud', () => {
+  it.each([
+    ['AQ8.KJ4.KQ6.QT93', '1N'], // 15 balansert
+    ['AQ852.KJ4.76.QT9', '1S'], // 5 spar
+    ['A85.K4.KJ76.QT93', '1D'], // 4-4 i minor → 1♦
+    ['AQ85.KJ4.762.Q93', '1C'], // 3-3 i minor → 1♣
+    ['AQ85.KJ43.762.Q9', '1C'], // 3♦ + 2♣ → 1♣
+    ['85.KQJ943.762.93', '2H'], // svak 2 med god farge
+    ['85.QT9843.K62.93', '2D'], // Multi med svakere farge
+    ['AKQ5.AK4.AQ6.QT9', '2C'], // 22 balansert
+    ['AK5.AQ4.KQ6.QT93', '2N'], // 20 balansert
+    ['Q85.J94.K762.Q93', 'P'], // 8 hp
+    ['8.KQT9843.762.93', '3H'], // sperre
+  ])('%s → %s', (h, call) => expect(open(h)).toBe(call));
+});
+
+describe('svar', () => {
+  it('viser 4-korts major over 1♦', () => expect(respond('1D', 'AQ85.KJ4.76.QT93')).toBe('1S'));
+  it('limit-høyning over 1♥', () => expect(respond('1H', 'A85.KJ43.Q6.QT93')).toBe('3H'));
+  it('Stayman med 4 spar og 9 hp', () => expect(respond('1N', 'AQ85.K42.762.T93')).toBe('2C'));
+  it('overføring med 5 hjerter', () => expect(respond('1N', '85.QT943.762.T93')).toBe('2D'));
+  it('Smolen etter 2♦-svar på Stayman', () => {
+    const a: Auction = { dealer: 'N', calls: ['1N', 'P', '2C', 'P', '2D', 'P'] };
+    expect(chooseCall(a, hand('AQ85.KJ943.76.T9')).call).toBe('3S');
+  });
+  it('ess-svar på 2♣', () => expect(respond('2C', '852.A43.7652.T93')).toBe('2H'));
+});
+
+describe('forklaringer og vurdering', () => {
+  it('forklarer 1♦-åpning etter systemet', () => {
+    const e = explainCall({ dealer: 'N', calls: ['1D'] }, 0);
+    expect(e.meaning).toContain('minst 4 ruter');
+  });
+  it('vurderer riktig og feil bud', () => {
+    const a: Auction = { dealer: 'N', calls: ['1D', 'P'] };
+    const h = hand('AQ85.KJ4.76.QT93');
+    expect(evaluateCall(a, h, '1S').verdict).toBe('ok');
+    expect(evaluateCall(a, h, '1N').verdict).toBe('bad');
+  });
+});
+
+describe('robotbudgivning', () => {
+  it('fullfører budrunder for alle temaer uten feil', () => {
+    for (const t of THEMES) {
+      for (let i = 0; i < 60; i++) {
+        const s = newSession(t.id, 1000 + i * 7919);
+        const a: Auction = { dealer: s.auction.dealer, calls: [] };
+        while (!isFinished(a)) {
+          const seat = toAct(a);
+          a.calls.push(seat === 'N' || seat === 'S' ? chooseCall(a, s.deal[seat]).call : 'P');
+          expect(a.calls.length).toBeLessThan(40);
+        }
+        const c = contract(a);
+        if (c) expect(['N', 'S']).toContain(c.declarer);
+      }
+    }
+  });
+});
