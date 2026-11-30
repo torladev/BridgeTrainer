@@ -13,9 +13,13 @@ interface Props {
   onStart: (t: ThemeId) => void;
   games: number;
   onHistory: () => void;
+  puzzles: { solved: number; total: number };
+  leads: { n: number; ok: number };
+  lessons: { read: number; total: number };
+  onGo: (v: 'puzzles' | 'leads' | 'lessons') => void;
 }
 
-export function Home({ progress, settings, onSettings, onStart, games, onHistory }: Props) {
+export function Home({ progress, settings, onSettings, onStart, games, onHistory, puzzles, leads, lessons, onGo }: Props) {
   const total = Object.values(progress).reduce((a, p) => ({ n: a.n + (p?.n ?? 0), ok: a.ok + (p?.ok ?? 0) }), { n: 0, ok: 0 });
   return (
     <section className="view" id="v-home">
@@ -47,6 +51,24 @@ export function Home({ progress, settings, onSettings, onStart, games, onHistory
         <span className="ic bk" />
         <h3>Spill hele spill</h3>
         <p>By og spill kortene. Etterpå ser du hvilke kort som kostet stikk.</p>
+      </button>
+      <button className="tile" onClick={() => onGo('puzzles')}>
+        <span className="ic bk" />
+        <h3>Spilleføringsoppgaver</h3>
+        <p>Finn planen: trumfe tapere, maske, holde tilbake. {puzzles.solved} av {puzzles.total} løst.</p>
+        <span className="meter"><i style={{ width: `${Math.round((puzzles.solved / puzzles.total) * 100)}%` }} /></span>
+      </button>
+      <button className="tile" onClick={() => onGo('leads')}>
+        <span className="ic bk" />
+        <h3>Utspill</h3>
+        <p>Du har utspillet mot motstandernes kontrakt.{leads.n ? ` ${leads.ok} av ${leads.n} beste utspill.` : ''}</p>
+        <span className="meter"><i style={{ width: `${leads.n ? Math.round((leads.ok / leads.n) * 100) : 0}%` }} /></span>
+      </button>
+      <button className="tile" onClick={() => onGo('lessons')}>
+        <span className="ic bk" />
+        <h3>Leksjoner</h3>
+        <p>Korte leksjoner om bud, spilleplan og utspill. {lessons.read} av {lessons.total} lest.</p>
+        <span className="meter"><i style={{ width: `${Math.round((lessons.read / lessons.total) * 100)}%` }} /></span>
       </button>
       <button className="tile" onClick={onHistory}>
         <span className="ic bk" />

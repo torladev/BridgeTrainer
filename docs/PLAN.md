@@ -351,6 +351,12 @@ Hver fase gir noe du kan bruke med en gang.
   kort som kostet stikk, gaver fra motspillet, beste kontrakt, DD-tabell, hint underveis
   og «spill resten for meg». Planen (sikre stikk / tapere) vises i gjennomgangen.
 
+- **Fase 3 – første versjon ferdig:**
+  - Seks spilleføringsoppgaver, én per teknikk: trumfe tapere, maske, spare innkomster, holde tilbake, kaste tapere og unngå blokkering. Motspillet spiller perfekt, og DDS sjekker hvert kort, så du kan ta tilbake et kort som lar motspillet beite. Alle oppgavene er sjekket med DDS i testene.
+  - Utspillsøvelser der Øst/Vest melder seg til en kontrakt med budmotoren. DDS viser hvor mange stikk hvert utspill gir, og du får standardutspillet med begrunnelse.
+  - Seks korte leksjoner (åpning, svar, 1NT, spilleplan, teknikker, utspill), som lenker til øvelsene. Eksemplene er sjekket mot budmotoren.
+  - Spillhistorikk med PBN-eksport.
+
 ## 9. Neste steg
 1. ~~Send skjermbilde av budsystemet i Funbridge~~ – gjort, se BUDSYSTEM.md.
 2. (Valgfritt) En rask klikkbar designskisse av budboksen og bordet som artefakt.

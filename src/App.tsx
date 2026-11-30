@@ -18,8 +18,14 @@ import { History, recordToPbn } from './ui/History';
 import { type GameRecord, shareText, upsertGame } from './ui/history';
 import { dealPbn } from './play/pbn';
 import { parseDealPbn } from './play/pbnExport';
+import { PuzzleList, type PuzzleProgress } from './ui/PuzzleList';
+import { PuzzleView } from './ui/PuzzleView';
+import { PUZZLES, type Puzzle } from './content/puzzles';
+import { LeadView } from './ui/LeadView';
+import { LessonList, LessonView } from './ui/Lessons';
+import { LESSONS, type Lesson } from './content/lessons';
 
-type View = 'home' | 'bid' | 'play' | 'review' | 'history';
+type View = 'home' | 'bid' | 'play' | 'review' | 'history' | 'puzzles' | 'puzzle' | 'leads' | 'lessons' | 'lesson';
 type Info = { kind: 'call' | 'verdict'; index: number } | null;
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Ikke helt' } as const;
 
@@ -38,6 +44,24 @@ export default function App() {
   const [analysis, setAnalysis] = useState<PlayAnalysis | null>(null);
   const [games, setGames] = usePersisted<GameRecord[]>('bt-history', []);
   const [shareMsg, setShareMsg] = useState('');
+  const [puzzleProgress, setPuzzleProgress] = usePersisted<PuzzleProgress>('bt-puzzles', {});
+  const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
+  const [puzzleKey, setPuzzleKey] = useState(0);
+  const [leadStats, setLeadStats] = usePersisted<{ n: number; ok: number }>('bt-leads', { n: 0, ok: 0 });
+  const [lessonsRead, setLessonsRead] = usePersisted<{ ids: string[] }>('bt-lessons', { ids: [] });
+  const [lesson, setLesson] = useState<Lesson | null>(null);
+
+  const openPuzzle = (p: Puzzle) => { setPuzzle(p); setPuzzleKey((k) => k + 1); setView('puzzle'); };
+  const openLesson = (l: Lesson) => {
+    setLesson(l);
+    setLessonsRead((r) => (r.ids.includes(l.id) ? r : { ids: [...r.ids, l.id] }));
+    setView('lesson');
+  };
+  const practice = (target: Lesson['practice']['target']) => {
+    if (target === 'puzzles') setView('puzzles');
+    else if (target === 'leads') setView('leads');
+    else start(target);
+  };
 
   // Lagre spillet i historikken når budrunden er ferdig, og igjen når kortene er spilt
   const auctionDone = session ? isFinished(session.auction) : false;
@@ -221,14 +245,48 @@ export default function App() {
       <header className="top">
         <button className="logo" onClick={() => setView('home')}>BridgeTrainer</button>
         <nav role="tablist" aria-label="Skjermer">
-          <button role="tab" aria-selected={view === 'home' || view === 'history'} onClick={() => setView('home')}>Hjem</button>
+          <button role="tab" aria-selected={!['bid', 'play', 'review'].includes(view)} onClick={() => setView('home')}>Hjem</button>
           <button role="tab" aria-selected={view === 'bid' || view === 'play'} disabled={!session} onClick={() => setView(play || view === 'play' ? 'play' : 'bid')}>Bord</button>
           <button role="tab" aria-selected={view === 'review'} disabled={!finished} onClick={() => setView('review')}>Gjennomgang</button>
         </nav>
       </header>
       <main>
-        {view === 'home' && <Home progress={progress} settings={settings} onSettings={setSettings} onStart={start} games={games.length} onHistory={() => setView('history')} />}
+        {view === 'home' && (
+          <Home
+            progress={progress}
+            settings={settings}
+            onSettings={setSettings}
+            onStart={start}
+            games={games.length}
+            onHistory={() => setView('history')}
+            puzzles={{ solved: PUZZLES.filter((p) => puzzleProgress[p.id] === 'clean').length, total: PUZZLES.length }}
+            leads={leadStats}
+            lessons={{ read: lessonsRead.ids.length, total: LESSONS.length }}
+            onGo={(v) => setView(v)}
+          />
+        )}
         {view === 'history' && <History games={games} onOpen={openGame} onClear={() => setGames([])} />}
+        {view === 'puzzles' && <PuzzleList progress={puzzleProgress} onOpen={openPuzzle} />}
+        {view === 'puzzle' && puzzle && (() => {
+          const i = PUZZLES.findIndex((x) => x.id === puzzle.id);
+          const next = PUZZLES[i + 1];
+          return (
+            <PuzzleView
+              key={puzzleKey}
+              puzzle={puzzle}
+              onSolved={(id, clean) => setPuzzleProgress((pp) => ({ ...pp, [id]: clean || pp[id] === 'clean' ? 'clean' : 'assisted' }))}
+              onBack={() => setView('puzzles')}
+              onNext={next ? () => openPuzzle(next) : null}
+            />
+          );
+        })()}
+        {view === 'leads' && <LeadView onResult={(ok) => setLeadStats((s) => ({ n: s.n + 1, ok: s.ok + (ok ? 1 : 0) }))} />}
+        {view === 'lessons' && <LessonList read={lessonsRead.ids} onOpen={openLesson} onPuzzles={() => setView('puzzles')} solved={PUZZLES.filter((p) => puzzleProgress[p.id] === 'clean').length} />}
+        {view === 'lesson' && lesson && (() => {
+          const i = LESSONS.findIndex((x) => x.id === lesson.id);
+          const next = LESSONS[i + 1];
+          return <LessonView lesson={lesson} onPractice={() => practice(lesson.practice.target)} onBack={() => setView('lessons')} onNext={next ? () => openLesson(next) : null} />;
+        })()}
         {view === 'bid' && session && (
           <section className="view" id="v-bid" aria-label={theme?.title}>
             <Table deal={session.deal} dealKey={dealKey} showHp={settings.showHp}>

@@ -83,32 +83,50 @@ function sequenceTop(cards: Card[]): Card | null {
   return null;
 }
 
-function openingLead(p: PlayState, seat: Seat): Card {
+/** Standardutspill med begrunnelse (det samme robotene bruker). */
+export function leadAdvice(p: PlayState, seat: Seat): { card: Card; reason: string } {
   const hand = handOf(p, seat);
   const suits = SUITS_DESC.filter((s) => bySuit(hand, s).length);
   const hp = (s: Suit) => bySuit(hand, s).reduce((a, c) => a + Math.max(0, c.rank - 10), 0);
+  const name = (s: Suit) => ({ S: 'spar', H: 'hjerter', D: 'ruter', C: 'kløver' })[s];
   const fourthBest = (cs: Card[]) => (cs.length >= 4 ? cs[3] : cs.length === 2 ? cs[0] : cs[cs.length - 1]);
+  const fourthText = (cs: Card[]) =>
+    cs.length >= 4 ? 'fjerde høyeste' : cs.length === 2 ? 'høyeste fra to kort' : 'lavt fra tre kort';
   if (p.trump === 'N') {
     const s = [...suits].sort((a, b) => bySuit(hand, b).length - bySuit(hand, a).length || hp(b) - hp(a))[0];
     const cs = bySuit(hand, s);
-    return sequenceTop(cs) ?? fourthBest(cs);
+    const seq = sequenceTop(cs);
+    if (seq) return { card: seq, reason: `Mot grand spiller du ut din lengste farge (${name(s)}). Med en sekvens spiller du ut det øverste kortet.` };
+    return { card: fourthBest(cs), reason: `Mot grand spiller du ut din lengste farge (${name(s)}), ${fourthText(cs)}. Målet er å godspille fargen.` };
   }
   const side = suits.filter((s) => s !== p.trump);
   for (const s of side) {
     const cs = bySuit(hand, s);
-    if (cs.length >= 2 && cs[0].rank === 14 && cs[1].rank === 13) return cs[0];
+    if (cs.length >= 2 && cs[0].rank === 14 && cs[1].rank === 13)
+      return { card: cs[0], reason: `Med E K i ${name(s)} spiller du ut esset: du får se blindemann og beholder kontrollen.` };
   }
   for (const s of side) {
     const seq = sequenceTop(bySuit(hand, s));
-    if (seq && seq.rank <= 13) return seq;
+    if (seq && seq.rank <= 13) return { card: seq, reason: `Topp av sekvens i ${name(s)} er et trygt utspill som kan godspille stikk.` };
   }
   const trumps = bySuit(hand, p.trump as Suit).length;
-  for (const s of side) if (bySuit(hand, s).length === 1 && trumps > 0 && trumps < 4) return bySuit(hand, s)[0];
-  for (const s of side) if (bySuit(hand, s).length === 2 && bySuit(hand, s)[0].rank < 13) return bySuit(hand, s)[0];
+  for (const s of side)
+    if (bySuit(hand, s).length === 1 && trumps > 0 && trumps < 4)
+      return { card: bySuit(hand, s)[0], reason: `En singelton i ${name(s)} kan gi deg et stikk på å trumfe senere.` };
+  for (const s of side)
+    if (bySuit(hand, s).length === 2 && bySuit(hand, s)[0].rank < 13)
+      return { card: bySuit(hand, s)[0], reason: `Høyeste fra en dobbelton i ${name(s)}. Kanskje får du trumfet den tredje runden.` };
   const noAce = side.filter((s) => bySuit(hand, s)[0].rank !== 14).sort((a, b) => bySuit(hand, b).length - bySuit(hand, a).length);
-  if (noAce.length) return fourthBest(bySuit(hand, noAce[0]));
-  if (trumps) return lowest(bySuit(hand, p.trump as Suit));
-  return bySuit(hand, side[0])[0];
+  if (noAce.length) {
+    const cs = bySuit(hand, noAce[0]);
+    return { card: fourthBest(cs), reason: `${name(noAce[0])[0].toUpperCase() + name(noAce[0]).slice(1)}, ${fourthText(cs)}. Mot trumf spiller du ikke ut fra en farge med esset uten kongen.` };
+  }
+  if (trumps) return { card: lowest(bySuit(hand, p.trump as Suit)), reason: 'Alle sidefargene har ess, så et lite trumfkort er det tryggeste utspillet.' };
+  return { card: bySuit(hand, side[0])[0], reason: 'Et trygt utspill.' };
+}
+
+function openingLead(p: PlayState, seat: Seat): Card {
+  return leadAdvice(p, seat).card;
 }
 
 function lead(p: PlayState, seat: Seat): Card {
