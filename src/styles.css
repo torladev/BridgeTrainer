@@ -63,8 +63,8 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .q { color: var(--brass); font: 400 20px/1.2 'Young Serif', serif; }
 @keyframes glide { from { transform: translate(var(--dx, 0), var(--dy, 40px)) rotate(8deg); opacity: 0; } to { transform: none; opacity: 1; } }
 
-.sheet { position: absolute; left: 50%; width: min(460px, calc(100% - 20px)); transform: translateX(-50%); z-index: 5; }
-.lift { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; background: var(--panel); color: var(--ink); border-radius: 14px; padding: 12px; box-shadow: 0 14px 30px rgba(0,0,0,.45); transform-origin: 50% 100%; animation: tilt .4s cubic-bezier(.2,.8,.25,1) both; max-height: 60vh; overflow: auto; }
+.sheet { position: absolute; left: 50%; width: min(460px, calc(100% - 20px)); transform: translateX(-50%); z-index: 40; max-height: calc(100% - var(--ch, 60px) - 48px); overflow-y: auto; border-radius: 14px; }
+.lift { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; background: var(--panel); color: var(--ink); border-radius: 14px; padding: 12px; box-shadow: 0 14px 30px rgba(0,0,0,.45); transform-origin: 50% 100%; animation: tilt .4s cubic-bezier(.2,.8,.25,1) both; }
 @keyframes tilt { from { transform: perspective(700px) translateY(90px) rotateX(-35deg); opacity: 0; } to { transform: perspective(700px) rotate(-1deg); opacity: 1; } }
 .bigc { width: 62px; height: 84px; border-radius: 8px; background: var(--card); color: #1c1f1d; display: grid; place-items: center; font: 400 30px/1 'Young Serif', serif; box-shadow: 0 2px 6px rgba(0,0,0,.3); border: 1px solid #cfc8b6; white-space: nowrap; }
 .bigc.p { background: var(--ok); color: #fff; font: 700 18px 'Atkinson Hyperlegible', sans-serif; }
@@ -184,8 +184,8 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .ddt th, .ddt td { padding: 4px 6px; text-align: center; border-bottom: 1px solid var(--line); }
 .ddt th { color: var(--muted); font-weight: 700; }
 .ddt td.best { font-weight: 700; color: var(--ok); }
-#v-play .cd { pointer-events: none; }
-#v-play .cd.legal { pointer-events: auto; }
+.cardtable .cd { pointer-events: none; }
+.cardtable .cd.legal { pointer-events: auto; }
 
 /* Om appen */
 .about { grid-column: 1 / -1; color: var(--muted); font-size: 14px; margin: 0 4px 8px; }
@@ -214,3 +214,58 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .gc small { font: 14px 'Atkinson Hyperlegible', sans-serif; color: var(--muted); }
 .gmeta, .gres { font-size: 14px; color: var(--muted); }
 .gstat { font-size: 13px; color: var(--ok); font-weight: 700; }
+
+/* Leksjoner */
+#v-lesson { overflow: auto; align-content: start; }
+.lesson { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 18px 22px; max-width: 70ch; width: 100%; margin: 0 auto 10px; }
+.lesson h1 { font: 400 28px/1.1 'Young Serif', serif; margin: 0 0 12px; letter-spacing: -0.02em; }
+.lesson h2 { font: 400 19px/1.2 'Young Serif', serif; margin: 18px 0 6px; }
+.lesson p { margin: 0 0 10px; }
+.lhand { margin: 10px 0 12px; background: var(--felt); color: #f3efe4; border-radius: 12px; padding: 10px 12px; }
+.lcards { display: flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 700; font-size: 16px; }
+.lcards .red { color: #ff9aa3; }
+.lhand figcaption { color: #cfe0d6; font-size: 14px; margin-top: 4px; }
+.ltip { background: light-dark(#f3ead2, #2a2716); border-left: 4px solid var(--brass); padding: 10px 12px; border-radius: 8px; }
+.linkish { color: inherit; text-decoration: underline; padding: 0; }
+.felt.tappable { cursor: pointer; }
+
+/* Forstørret farge: velg kortet med et nytt trykk */
+.zoom { position: absolute; inset: 0; z-index: 50; background: rgba(6, 20, 13, .55); display: grid; align-content: center; justify-items: center; gap: 12px; padding: 12px; cursor: default; }
+.zoomrow { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; }
+.zc { position: relative; width: clamp(54px, 15vw, 78px); height: clamp(78px, 21vw, 112px); border-radius: 9px; background: var(--card); color: #1c1f1d; border: 1px solid #cfc8b6; box-shadow: 0 8px 18px rgba(0,0,0,.45); padding: 6px 7px; text-align: left; font-weight: 700; line-height: 1; animation: zoomin .18s ease-out both; }
+.zc span { display: block; font-size: 24px; letter-spacing: -0.04em; }
+.zc em { font-style: normal; font-size: 20px; }
+.zc::after { content: attr(data-s); position: absolute; right: 7px; bottom: 5px; font-size: 34px; }
+.zc.r { color: var(--red); }
+.zc.hint { outline: 3px solid var(--brass); outline-offset: 2px; }
+.zc:active { transform: translateY(2px); }
+.zoomhint { margin: 0; color: #f3efe4; font-size: 14px; text-align: center; max-width: 34ch; }
+@keyframes zoomin { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .zc { animation: none; } }
+
+/* Liggende mobil: lite høyde, så budboks og knapper flyttes til høyre for bordet */
+@media (orientation: landscape) and (max-height: 520px) {
+  .top { padding-top: max(4px, env(safe-area-inset-top, 0px)); padding-bottom: 4px; }
+  .logo { font-size: 18px; }
+  .top nav button { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+  .view { gap: 8px; max-width: none; }
+  #v-bid { grid-template-rows: none; grid-template-columns: minmax(0, 1fr) minmax(250px, 36%); }
+  #v-bid .tray { align-content: center; gap: 6px; padding: 7px; }
+  .tab { min-height: 32px; font-size: 17px; }
+  .bc { min-height: 42px; font-size: 18px; }
+  .call { min-height: 36px; }
+  #v-play { grid-template-rows: none; grid-template-columns: minmax(0, 1fr) minmax(190px, 28%); }
+  .playbar { grid-template-columns: 1fr; align-content: center; gap: 8px; }
+  .playbar .acts { flex-direction: column; align-items: stretch; }
+  #v-rev { grid-template-rows: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rail { border-radius: 26px; padding: 7px; }
+  .felt { border-radius: 20px; }
+  .lift { padding: 9px; gap: 10px; }
+  .bigc { width: 46px; height: 62px; font-size: 22px; }
+  .mean { font-size: 15px; }
+  .why { margin-bottom: 6px; font-size: 13px; }
+  .btn { min-height: 38px; padding: 7px 12px; }
+  .auc { padding: 5px 8px; gap: 3px 6px; }
+  .mb { padding: 4px 0; font-size: 14px; }
+  .zc { width: clamp(46px, 9vh, 64px); height: clamp(66px, 13vh, 92px); }
+}

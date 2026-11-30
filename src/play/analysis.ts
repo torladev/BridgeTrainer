@@ -169,6 +169,22 @@ export async function bestLine(p: PlayState, upto: number, first: Card): Promise
   return { plays: q.plays.slice(upto), ns: nsTricks(q) };
 }
 
+/** Stikk NS tar totalt med perfekt spill fra posisjonen (inkludert stikk som allerede er vunnet). */
+export async function ddTotal(p: PlayState): Promise<number> {
+  const t = tricks(p);
+  const ft = await solveBoard(ddsPosition(p.deal, p.trump, openingLeader(p), p.plays, t.leader));
+  const seat = toPlay(p);
+  const best = Math.max(...ft.score.slice(0, ft.cards));
+  const future = seat === 'N' || seat === 'S' ? best : 13 - t.completed.length - best;
+  return nsTricks(p) + future;
+}
+
+/** Hvor mange stikk motspillet (side i tur) tar med hvert mulig kort. */
+export async function cardScores(p: PlayState): Promise<{ card: Card; score: number }[]> {
+  const ft = await solveBoard(ddsPosition(p.deal, p.trump, openingLeader(p), p.plays, tricks(p).leader));
+  return expand(ft);
+}
+
 export async function analyse(p: PlayState): Promise<PlayAnalysis> {
   const leader = openingLeader(p);
   const start = ddsPosition(p.deal, p.trump, leader, [], leader);
