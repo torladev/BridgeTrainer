@@ -1,0 +1,185 @@
+// Analyse med DDS: beste kontrakt, kort som kostet stikk, hint – og en enkel plan før spillet.
+import { type Card, type Deal, type Seat, type Strain, type Suit, SUITS_DESC, SUIT_NAME, SUIT_SYMBOL, partnerOf, rankLabel } from '../engine/cards';
+import { DDS_SEAT, DDS_STRAIN, DDS_SUITS, cardPbn, dealPbn, ddsPosition } from './pbn';
+import { analysePlay, ddTable, solveBoard } from './dds';
+import { type PlayState, handOf, openingLeader, tricks } from './game';
+
+export const cardText = (c: Card) => `${SUIT_SYMBOL[c.suit]}${rankLabel(c.rank)}`;
+
+// ---------- Beste kontrakt ----------
+export interface StrainResult {
+  strain: Strain;
+  tricks: number;
+  declarer: Seat;
+}
+
+function score(strain: Strain, level: number, tricks: number): number {
+  if (tricks < level + 6) return -50 * (level + 6 - tricks);
+  const per = strain === 'N' || strain === 'H' || strain === 'S' ? 30 : 20;
+  const bid = per * level + (strain === 'N' ? 10 : 0);
+  const over = per * (tricks - level - 6);
+  const bonus = (bid >= 100 ? 300 : 50) + (level === 6 ? 500 : level === 7 ? 1000 : 0);
+  return bid + over + bonus;
+}
+
+export interface BestContract {
+  results: StrainResult[];
+  best: { call: string; tricks: number; declarer: Seat; score: number } | null;
+}
+
+/** DD-tabell for Nord/Syd og den kontrakten som gir best resultat (uten sone). */
+export async function bestContract(deal: Deal): Promise<BestContract> {
+  const t = await ddTable(dealPbn(deal));
+  const strains: Strain[] = ['N', 'S', 'H', 'D', 'C'];
+  const results = strains.map((s) => {
+    const row = t.resTable[DDS_STRAIN[s]];
+    const n = row[DDS_SEAT.N];
+    const sTricks = row[DDS_SEAT.S];
+    return { strain: s, tricks: Math.max(n, sTricks), declarer: (n >= sTricks ? 'N' : 'S') as Seat };
+  });
+  let best: BestContract['best'] = null;
+  for (const r of results) {
+    for (let level = 1; level <= r.tricks - 6; level++) {
+      const sc = score(r.strain, level, r.tricks);
+      // Velg laveste nivå som gir samme poeng (f.eks. 4♠ framfor 5♠ med 11 stikk)
+      if (!best || sc > best.score) best = { call: `${level}${r.strain}`, tricks: r.tricks, declarer: r.declarer, score: sc };
+    }
+  }
+  return { results, best };
+}
+
+// ---------- Plan før spillet ----------
+/** Vinnere og tapere, slik du teller dem før du spiller første kort. */
+export function planSummary(deal: Deal, trump: Strain, declarer: Seat, level: number): string {
+  const need = level + 6;
+  const d = deal[declarer];
+  const m = deal[partnerOf(declarer)];
+  const of = (h: Card[], s: Suit) => h.filter((c) => c.suit === s).sort((a, b) => b.rank - a.rank);
+  if (trump === 'N') {
+    let top = 0;
+    const parts: string[] = [];
+    for (const s of SUITS_DESC) {
+      const both = [...of(d, s), ...of(m, s)].map((c) => c.rank).sort((a, b) => b - a);
+      let k = 0;
+      for (let r = 14; r >= 2 && both.includes(r); r--) k++;
+      k = Math.min(k, Math.max(of(d, s).length, of(m, s).length));
+      if (k) parts.push(`${k} i ${SUIT_NAME[s]}`);
+      top += k;
+    }
+    const gap = need - top;
+    return `Du hadde ${top} sikre stikk (${parts.join(', ') || 'ingen'}) og trengte ${need}.` +
+      (gap > 0 ? ` Du måtte godspille ${gap} stikk til – helst i den lengste fargen.` : ' Nok til å ta dem med en gang.');
+  }
+  // Trumfkontrakt: tapere i hånden med flest trumf
+  const ts = trump as Suit;
+  const [long, short] = of(d, ts).length >= of(m, ts).length ? [d, m] : [m, d];
+  let losers = 0;
+  let ruffs = 0;
+  const parts: string[] = [];
+  for (const s of SUITS_DESC) {
+    const cs = of(long, s);
+    const partnerTop = of(short, s).map((c) => c.rank);
+    const n = Math.min(cs.length, 3);
+    const shortLen = of(short, s).length;
+    let l = 0;
+    let ruffable = 0;
+    for (let i = 0; i < n; i++) {
+      const needed = 14 - i; // ess, konge, dame
+      if (!cs.slice(0, n).some((c) => c.rank === needed) && !partnerTop.includes(needed)) {
+        l++;
+        // Bare tapere på plasser der den korte hånden er renons, kan trumfes
+        if (s !== ts && i >= shortLen) ruffable++;
+      }
+    }
+    ruffs += ruffable;
+    if (l) parts.push(`${l} i ${SUIT_NAME[s]}`);
+    losers += l;
+  }
+  ruffs = Math.min(ruffs, of(short, ts).length);
+  const allowed = 13 - need;
+  const net = Math.max(0, losers - ruffs);
+  return `Du hadde ${losers} tapere i hånden med flest trumf (${parts.join(', ') || 'ingen'}) og kunne tåle ${allowed}.` +
+    (ruffs ? ` ${ruffs} av dem kunne trumfes på den korte trumfhånden – da gjenstår ${net}.` : '') +
+    (net > allowed ? ' Du måtte finne flere stikk, for eksempel ved å godspille en farge.' : '');
+}
+
+// ---------- Kort som kostet stikk ----------
+export interface PlayNote {
+  index: number;
+  seat: Seat;
+  card: Card;
+  /** Stikk NS tar med beste spill før og etter kortet. */
+  before: number;
+  after: number;
+  best: Card[];
+}
+
+export interface PlayAnalysis {
+  start: number; // stikk NS kunne ta med beste spill fra start
+  after: number[]; // etter hvert kort
+  notes: PlayNote[]; // feil (NS) og gaver (motspill)
+}
+
+function expand(ft: { suit: number[]; rank: number[]; equals: number[]; score: number[]; cards: number }) {
+  const out: { card: Card; score: number }[] = [];
+  for (let i = 0; i < ft.cards; i++) {
+    const suit = DDS_SUITS[ft.suit[i]];
+    out.push({ card: { suit, rank: ft.rank[i] }, score: ft.score[i] });
+    for (let r = 2; r <= 14; r++) if (ft.equals[i] & (1 << r)) out.push({ card: { suit, rank: r }, score: ft.score[i] });
+  }
+  return out;
+}
+
+/** Beste kort for den som er i tur (brukes til hint og «spill resten»). */
+export async function bestCards(p: PlayState): Promise<Card[]> {
+  const t = tricks(p);
+  const ft = await solveBoard(ddsPosition(p.deal, p.trump, openingLeader(p), p.plays, t.leader));
+  const all = expand(ft);
+  const top = Math.max(...all.map((x) => x.score));
+  return all.filter((x) => x.score === top).map((x) => x.card).sort((a, b) => b.rank - a.rank);
+}
+
+export async function analyse(p: PlayState): Promise<PlayAnalysis> {
+  const leader = openingLeader(p);
+  const start = ddsPosition(p.deal, p.trump, leader, [], leader);
+  const res = await analysePlay(start, p.plays.map((x) => cardPbn(x.card)).join(''));
+  const trace = res.tricks; // stikk for spilleførers side (NS) før kort 0, etter kort 0, ...
+  const notes: PlayNote[] = [];
+  for (let i = 0; i < p.plays.length && i + 1 < trace.length; i++) {
+    const { seat, card } = p.plays[i];
+    const ns = seat === 'N' || seat === 'S';
+    const before = trace[i];
+    const after = trace[i + 1];
+    if ((ns && after < before) || (!ns && after > before)) {
+      let best: Card[] = [];
+      if (ns) {
+        const sub: PlayState = { ...p, plays: p.plays.slice(0, i) };
+        best = await bestCards(sub);
+      }
+      notes.push({ index: i, seat, card, before, after, best });
+    }
+  }
+  return { start: trace[0], after: trace.slice(1), notes };
+}
+
+/** Kort forklaring av en feil, med enkle tommelfingerregler der de passer. */
+export function explainNote(p: PlayState, n: PlayNote): string {
+  const lost = n.before - n.after;
+  if (n.seat === 'E' || n.seat === 'W') return `Motspilleren ga dere ${-lost === 1 ? 'et stikk' : `${-lost} stikk`} her.`;
+  const sub: PlayState = { ...p, plays: p.plays.slice(0, n.index) };
+  const best = n.best.slice(0, 3).map(cardText).join(' eller ');
+  let tip = '';
+  const trump = p.trump === 'N' ? null : (p.trump as Suit);
+  const t = tricks(sub);
+  if (trump && !t.current.length && n.best.every((c) => c.suit === trump) && n.card.suit !== trump) {
+    const oppTrumps = (['E', 'W'] as Seat[]).some((s) => handOf(sub, s).some((c) => c.suit === trump));
+    if (oppTrumps) tip = ' Trekk trumf før du spiller sidefargene.';
+  } else if (trump && n.best.some((c) => c.suit === trump) && t.current.length && n.card.suit !== trump) {
+    tip = ' Her burde du trumfet.';
+  } else if (!t.current.length && n.best.length && n.best[0].rank >= 13 && n.best[0].suit === n.card.suit && n.card.rank < n.best[0].rank) {
+    tip = ' Ta toppene i fargen før du gir bort et stikk.';
+  } else if (t.current.length === 1 && n.card.rank > n.best[0]?.rank && n.card.suit === n.best[0]?.suit) {
+    tip = ' Annenhånd lavt: spar de høye kortene.';
+  }
+  return `${cardText(n.card)} kostet ${lost === 1 ? 'et stikk' : `${lost} stikk`}. Bedre: ${best}.${tip}`;
+}

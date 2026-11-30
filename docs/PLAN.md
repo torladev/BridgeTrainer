@@ -343,7 +343,13 @@ Hver fase gir noe du kan bruke med en gang.
   på 1 i farge, 1NT med Stayman/overføringer/Smolen, 2♣ med ess-svar, Multi, svake tobud,
   2NT, åpners gjenmelding, Blackwood 30/41) og vurderingsbud for resten. Fem øvingstemaer,
   budboks med forklaring før du melder, tilbakemelding etter hvert bud og gjennomgang.
-  Motstanderne er stille i denne versjonen. Double dummy-tabellen kommer i fase 2.
+  Motstanderne er stille i denne versjonen.
+- **Fase 2 – første versjon ferdig:** spill kortene etter budrunden (du spiller både
+  spilleførers og blindemanns kort). Robotene spiller motspill etter vanlige regler
+  (utspill, annenhånd lavt, tredjehånd høyt, dekke honnør) og ser bare det en motspiller
+  ser. Double dummy-analyse med DDS (`bridge-dds`, WebAssembly i en bakgrunnstråd):
+  kort som kostet stikk, gaver fra motspillet, beste kontrakt, DD-tabell, hint underveis
+  og «spill resten for meg». Planen (sikre stikk / tapere) vises i gjennomgangen.
 
 ## 9. Neste steg
 1. ~~Send skjermbilde av budsystemet i Funbridge~~ – gjort, se BUDSYSTEM.md.

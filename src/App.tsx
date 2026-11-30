@@ -10,8 +10,12 @@ import { Review } from './ui/Review';
 import { Home, type Progress, type Settings } from './ui/Home';
 import { BidText } from './ui/Bid';
 import { usePersisted } from './ui/storage';
+import { PlayView } from './ui/PlayView';
+import type { PlayState } from './play/game';
+import { type PlayAnalysis, analyse } from './play/analysis';
+import type { Strain } from './engine/cards';
 
-type View = 'home' | 'bid' | 'review';
+type View = 'home' | 'bid' | 'play' | 'review';
 type Info = { kind: 'call' | 'verdict'; index: number } | null;
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Ikke helt' } as const;
 
@@ -25,6 +29,9 @@ export default function App() {
   const [settings, setSettings] = usePersisted<Settings>('bt-settings', { help: true, showHp: true });
   const [progress, setProgress] = usePersisted<Progress>('bt-progress', {});
   const timer = useRef<number>();
+  const [play, setPlay] = useState<PlayState | null>(null);
+  const [playKey, setPlayKey] = useState(0);
+  const [analysis, setAnalysis] = useState<PlayAnalysis | null>(null);
 
   const begin = (s: Session) => {
     clearTimeout(timer.current);
@@ -33,7 +40,25 @@ export default function App() {
     setAnim({ from: 0, base: 1300 });
     setSelected(null);
     setInfo(null);
+    setPlay(null);
+    setAnalysis(null);
     setView('bid');
+  };
+
+  const startPlay = () => {
+    if (!session) return;
+    const c = contract(session.auction);
+    if (!c) return;
+    setPlay(null);
+    setAnalysis(null);
+    setPlayKey((k) => k + 1);
+    setView('play');
+  };
+  const finishPlay = (p: PlayState) => {
+    setPlay(p);
+    setAnalysis(null);
+    setView('review');
+    analyse(p).then(setAnalysis).catch(() => {});
   };
   const start = (t: ThemeId) => begin(newSession(t));
 
@@ -97,7 +122,7 @@ export default function App() {
               <p className="why plain">{ev.text}</p>
               <div className="acts">
                 {finished ? (
-                  <button className="btn brass" onClick={() => setView('review')}>Se gjennomgang</button>
+                  <button className="btn brass" onClick={() => setInfo(null)}>Fortsett</button>
                 ) : (
                   <button className="btn" onClick={() => setInfo(null)}>Fortsett</button>
                 )}
@@ -125,10 +150,10 @@ export default function App() {
           <div className="bigc">{c ? <BidText call={c.call} /> : 'Pass'}</div>
           <div>
             <p className="mean">{c ? <>Budrunden er ferdig: <BidText call={c.call} /> av {SEAT_NAME[c.declarer]}</> : 'Alle passet'}</p>
-            <p className="why">Se hvordan budene dine stemte med systemet.</p>
+            <p className="why">{c ? 'Spill kortene, eller se hvordan budene dine stemte med systemet.' : 'Se hvordan budene dine stemte med systemet.'}</p>
             <div className="acts">
-              <button className="btn brass" onClick={() => setView('review')}>Se gjennomgang</button>
-              <button className="btn ghost" onClick={() => session && start(session.theme)}>Ny hånd</button>
+              {c && <button className="btn brass" onClick={startPlay}>Spill kortene</button>}
+              <button className={`btn${c ? ' ghost' : ' brass'}`} onClick={() => setView('review')}>Se gjennomgang</button>
             </div>
           </div>
         </div>
@@ -143,7 +168,7 @@ export default function App() {
         <button className="logo" onClick={() => setView('home')}>BridgeTrainer</button>
         <nav role="tablist" aria-label="Skjermer">
           <button role="tab" aria-selected={view === 'home'} onClick={() => setView('home')}>Hjem</button>
-          <button role="tab" aria-selected={view === 'bid'} disabled={!session} onClick={() => setView('bid')}>Bud</button>
+          <button role="tab" aria-selected={view === 'bid' || view === 'play'} disabled={!session} onClick={() => setView(play || view === 'play' ? 'play' : 'bid')}>Bord</button>
           <button role="tab" aria-selected={view === 'review'} disabled={!finished} onClick={() => setView('review')}>Gjennomgang</button>
         </nav>
       </header>
@@ -164,8 +189,13 @@ export default function App() {
             <BiddingBox auction={session.auction} active={myTurn} selected={selected} onSelect={(c) => { setInfo(null); setSelected(c); }} />
           </section>
         )}
+        {view === 'play' && session && contract(session.auction) && (() => {
+          const c = contract(session.auction)!;
+          const initial: PlayState = { deal: session.deal, trump: c.call[1] as Strain, declarer: c.declarer, plays: [] };
+          return <PlayView key={playKey} initial={initial} help={settings.help} contractCall={c.call} onDone={finishPlay} />;
+        })()}
         {view === 'review' && session && (
-          <Review session={session} onNew={() => start(session.theme)} onReplay={() => begin(replay(session))} />
+          <Review session={session} play={play} analysis={analysis} onNew={() => start(session.theme)} onReplay={() => begin(replay(session))} onPlay={startPlay} />
         )}
       </main>
     </>
