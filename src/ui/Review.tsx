@@ -4,7 +4,7 @@ import { contract, seatAt, strain as strainOf, level as levelOf } from '../engin
 import { explainCall } from '../bidding/engine';
 import type { Session } from '../bidding/practice';
 import { type PlayState, nsTricks, tricks as tricksOf } from '../play/game';
-import { type BestContract, type PlayAnalysis, bestContract, explainNote, planSummary } from '../play/analysis';
+import { type BestContract, type PlayAnalysis, bestContract, explainNote, planSummary, recoveredBy } from '../play/analysis';
 import { BidText } from './Bid';
 
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Feil' } as const;
@@ -124,12 +124,18 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay }: Pro
                       <BidText call={c.call} /> av {SEAT_NAME[c.declarer]}: {made} stikk –{' '}
                       {made >= level + 6 ? `kontrakten står${made > level + 6 ? ` med ${made - level - 6} overstikk` : ''}` : `${level + 6 - made} bet`}.
                     </b>{' '}
-                    {analysis ? `Med beste spill kunne dere tatt ${analysis.start} stikk.` : 'Analyserer spillet …'}
+                    {analysis
+                      ? made >= analysis.start && nsNotes.length
+                        ? `Det er like mange som er mulig med beste spill fra alle (${analysis.start}). Du gjorde noen feil, men motspillet ga dem tilbake.`
+                        : made > analysis.start
+                          ? `Med beste motspill hadde dere fått ${analysis.start} – motspillet hjalp dere.`
+                          : `Med beste spill kunne dere tatt ${analysis.start} stikk.`
+                      : 'Analyserer spillet …'}
                   </li>
                 )}
                 {c && (play || evs.length > 0) && <li><b>Planen:</b> {planSummary(deal, trump, c.declarer, level)}</li>}
                 {nsNotes.slice(0, 3).map((n) => (
-                  <li key={n.index}><b>Stikk {Math.floor(n.index / 4) + 1}:</b> {explainNote(play!, n)}</li>
+                  <li key={n.index}><b>Stikk {Math.floor(n.index / 4) + 1}:</b> {explainNote(play!, n, analysis?.notes)}</li>
                 ))}
                 {misses.map((m) => (
                   <li key={m.i}>
@@ -170,11 +176,15 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay }: Pro
             })}
           {tab === 'spill' && play && (
             <>
-              <p className="why" style={{ marginTop: 0 }}>Trykk på et stikk. Rødt: du mistet et stikk. Gult: motspillet ga dere et stikk.</p>
+              <p className="why" style={{ marginTop: 0 }}>Analysen regner med at alle spiller perfekt. Rødt: kortet kostet et stikk. Rød kant: det ville kostet, men motspillet ga stikket tilbake. Gult: motspillet ga dere et stikk.</p>
               <div className="tl">
                 {tricks.map((tr, i) => {
                   const notes = costIdx(i);
-                  const cls = notes.some((n) => n.seat === 'N' || n.seat === 'S') ? 'cost' : notes.length ? 'gift' : tr.winner === 'N' || tr.winner === 'S' ? 'ns' : '';
+                  const mine = notes.filter((n) => n.seat === 'N' || n.seat === 'S');
+                  const all = analysis?.notes ?? [];
+                  const cls = mine.length
+                    ? mine.every((n) => recoveredBy(n, all)) ? 'cost recovered' : 'cost'
+                    : notes.length ? 'gift' : tr.winner === 'N' || tr.winner === 'S' ? 'ns' : '';
                   return (
                     <button key={i} className={cls} aria-pressed={i === sel} onClick={() => setSel(i)} aria-label={`Stikk ${i + 1}`}>{i + 1}</button>
                   );
@@ -184,7 +194,7 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay }: Pro
                 <>
                   <b>Stikk {sel + 1}</b> – {SEAT_NAME[tricks[sel].cards[0].seat]} spilte ut, {SEAT_NAME[tricks[sel].winner]} vant.
                   {!analysis && <p className="why">Analyserer …</p>}
-                  {costIdx(sel).map((n) => <p key={n.index} style={{ margin: '6px 0 0' }}>{explainNote(play, n)}</p>)}
+                  {costIdx(sel).map((n) => <p key={n.index} style={{ margin: '6px 0 0' }}>{explainNote(play, n, analysis?.notes)}</p>)}
                   {analysis && costIdx(sel).length === 0 && <p className="why" style={{ marginTop: 6 }}>Ingen stikk gikk tapt i dette stikket.</p>}
                 </>
               )}

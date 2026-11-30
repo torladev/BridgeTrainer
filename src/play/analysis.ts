@@ -163,9 +163,16 @@ export async function analyse(p: PlayState): Promise<PlayAnalysis> {
 }
 
 /** Kort forklaring av en feil, med enkle tommelfingerregler der de passer. */
-export function explainNote(p: PlayState, n: PlayNote): string {
+/** Gaven fra motspillet som senere rettet opp en feil, hvis det finnes en. */
+export function recoveredBy(n: PlayNote, notes: PlayNote[]): PlayNote | undefined {
+  if (n.seat === 'E' || n.seat === 'W') return undefined;
+  return notes.find((g) => g.index > n.index && (g.seat === 'E' || g.seat === 'W'));
+}
+
+export function explainNote(p: PlayState, n: PlayNote, notes: PlayNote[] = []): string {
   const lost = n.before - n.after;
-  if (n.seat === 'E' || n.seat === 'W') return `Motspilleren ga dere ${-lost === 1 ? 'et stikk' : `${-lost} stikk`} her.`;
+  if (n.seat === 'E' || n.seat === 'W')
+    return `Motspilleren ga dere ${-lost === 1 ? 'et stikk' : `${-lost} stikk`} her – med beste motspill hadde dere fått ${-lost === 1 ? 'ett' : -lost} stikk mindre.`;
   const sub: PlayState = { ...p, plays: p.plays.slice(0, n.index) };
   const best = n.best.slice(0, 3).map(cardText).join(' eller ');
   let tip = '';
@@ -181,5 +188,9 @@ export function explainNote(p: PlayState, n: PlayNote): string {
   } else if (t.current.length === 1 && n.card.rank > n.best[0]?.rank && n.card.suit === n.best[0]?.suit) {
     tip = ' Annenhånd lavt: spar de høye kortene.';
   }
-  return `${cardText(n.card)} kostet ${lost === 1 ? 'et stikk' : `${lost} stikk`}. Bedre: ${best}.${tip}`;
+  const back = recoveredBy(n, notes);
+  const cost = lost === 1 ? 'et stikk' : `${lost} stikk`;
+  if (back)
+    return `${cardText(n.card)} ville kostet ${cost} mot beste motspill, men motspillet gjorde en feil i stikk ${Math.floor(back.index / 4) + 1} og ga det tilbake. Tryggere: ${best}.${tip}`;
+  return `${cardText(n.card)} kostet ${cost}. Bedre: ${best}.${tip}`;
 }
