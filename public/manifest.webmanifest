@@ -1,0 +1,11 @@
+{
+  "name": "BridgeTrainer",
+  "short_name": "Bridge",
+  "description": "Øv på bridge: budgivning med forklaringer og gjennomgang.",
+  "lang": "nb",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#12321F",
+  "theme_color": "#1E4A38",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

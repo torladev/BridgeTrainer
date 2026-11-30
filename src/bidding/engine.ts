@@ -1,0 +1,309 @@
+// Bruker budsystemet til tre ting:
+//  - chooseCall: hva en robot (eller fasiten) melder
+//  - explainCall: hva et bud betyr i situasjonen
+//  - evaluateCall: vurderer budet ditt mot systemet
+import {
+  type Hand,
+  type HandInfo,
+  type Suit,
+  SUITS_DESC,
+  SUIT_NAME,
+  SUIT_SYMBOL,
+  handInfo,
+  isMajor,
+  partnerOf,
+} from '../engine/cards';
+import {
+  type Auction,
+  type Call,
+  callLabel,
+  isBid,
+  isLegal,
+  lastBidIndex,
+  level,
+  makeBid,
+  seatAt,
+  strain,
+  bidRank,
+} from '../engine/auction';
+import { type Ctx, type Knowledge, type Shows, rulesFor } from './system';
+
+export interface Explanation {
+  call: Call;
+  meaning: string;
+  detail?: string;
+  shows: Shows;
+  /** true når budet er en avtale i systemet, false for vurderingsbud. */
+  system: boolean;
+}
+
+export interface Choice extends Explanation {}
+
+export type Verdict = 'ok' | 'warn' | 'bad';
+export interface Evaluation {
+  call: Call;
+  verdict: Verdict;
+  recommended: Choice;
+  yours: Explanation;
+  text: string;
+}
+
+const emptyKnowledge = (): Knowledge => ({ hpMin: 0, hpMax: 37, len: { C: 0, D: 0, H: 0, S: 0 } });
+
+function merge(k: Knowledge, s: Shows) {
+  const min = Math.max(k.hpMin, s.hp[0]);
+  const max = Math.min(k.hpMax, s.hp[1]);
+  if (min <= max) {
+    k.hpMin = min;
+    k.hpMax = max;
+  } else {
+    k.hpMin = s.hp[0];
+    k.hpMax = s.hp[1];
+  }
+  for (const [suit, n] of Object.entries(s.len ?? {})) k.len[suit as Suit] = Math.max(k.len[suit as Suit], n!);
+}
+
+const cache = new Map<string, Explanation>();
+const keyOf = (a: Auction, i: number) => `${a.dealer}|${a.calls.slice(0, i + 1).join(',')}`;
+
+/** Bygger situasjonen for den som skal melde bud nummer `upto`. */
+export function buildCtx(a: Auction, upto: number): Ctx & { contested: boolean } {
+  const me = seatAt(a, upto);
+  const pa = partnerOf(me);
+  const ours: Ctx['ours'] = [];
+  const idx: number[] = [];
+  let contested = false;
+  let started = false;
+  for (let i = 0; i < upto; i++) {
+    const s = seatAt(a, i);
+    const c = a.calls[i];
+    if (s === me || s === pa) {
+      if (!started && c === 'P') continue;
+      started = true;
+      ours.push({ call: c, mine: s === me });
+      idx.push(i);
+    } else if (c !== 'P') contested = true;
+  }
+  const k = { me: emptyKnowledge(), partner: emptyKnowledge() };
+  let partnerLast: Shows | undefined;
+  let myLast: Shows | undefined;
+  idx.forEach((i, n) => {
+    const e = explainCall(a, i);
+    merge(ours[n].mine ? k.me : k.partner, e.shows);
+    if (ours[n].mine) myLast = e.shows;
+    else partnerLast = e.shows;
+  });
+  const lastOf = (mine: boolean) => [...ours].reverse().find((o) => o.mine === mine)?.call;
+  return {
+    key: ours.map((o) => o.call).join('-'),
+    ours,
+    me: k.me,
+    partner: k.partner,
+    partnerLast,
+    myLast,
+    partnerLastCall: lastOf(false),
+    myLastCall: lastOf(true),
+    contested,
+  };
+}
+
+/** Hva betyr bud nummer i i budrunden? */
+export function explainCall(a: Auction, i: number): Explanation {
+  const ck = keyOf(a, i);
+  const hit = cache.get(ck);
+  if (hit) return hit;
+  const call = a.calls[i];
+  const ctx = buildCtx(a, i);
+  const rules = ctx.contested ? null : rulesFor(ctx.key);
+  const rule = rules?.find((r) => r.call === call);
+  const e: Explanation = rule
+    ? { call, meaning: rule.meaning, detail: rule.detail, shows: rule.shows, system: true }
+    : naturalExplain(call, ctx, a, i);
+  cache.set(ck, e);
+  return e;
+}
+
+/** Forklaring av et bud du vurderer å melde (før du sender det). */
+export function explainCandidate(a: Auction, call: Call): Explanation {
+  return explainCall({ ...a, calls: [...a.calls, call] }, a.calls.length);
+}
+
+// ---------- Vurderingsbud utenfor de faste avtalene ----------
+function agreedTrump(ctx: Ctx, h?: HandInfo): Suit | undefined {
+  const t = ctx.partnerLast?.trump ?? ctx.myLast?.trump;
+  if (t) return t;
+  if (!h) return undefined;
+  const fits = SUITS_DESC.filter((s) => h.len[s] + ctx.partner.len[s] >= 8);
+  return fits.find((s) => isMajor(s)) ?? fits[0];
+}
+
+function naturalExplain(call: Call, ctx: Ctx, a: Auction, i: number): Explanation {
+  const hp: [number, number] = [0, 37];
+  if (call === 'P') return { call, meaning: 'Pass', detail: 'Ingen grunn til å melde mer.', shows: { hp }, system: false };
+  if (!isBid(call)) return { call, meaning: callLabel(call), shows: { hp }, system: false };
+  const s = strain(call);
+  const lvl = level(call);
+  // Blackwood når en farge er avtalt
+  const trump = agreedTrump(ctx);
+  if (call === '4N' && trump)
+    return {
+      call,
+      meaning: 'Blackwood: spør etter ess',
+      detail: 'Svar (30/41): 5♣ = 0 eller 3, 5♦ = 1 eller 4, 5♥ = 2 uten trumfkonge, 5♠ = 2 med trumfkonge.',
+      shows: { hp: [15, 37], trump },
+      system: true,
+    };
+  const prev = i > 0 ? a.calls[i - 2] : undefined; // makkers forrige bud
+  if (prev === '4N' && lvl === 5 && s !== 'N' && trump) {
+    const m: Record<string, string> = {
+      C: '0 eller 3 ess/nøkkelkort',
+      D: '1 eller 4 ess/nøkkelkort',
+      H: '2 nøkkelkort uten trumfkongen',
+      S: '2 nøkkelkort med trumfkongen',
+    };
+    return { call, meaning: `Svar på Blackwood: ${m[s]}`, shows: { hp: [0, 37] }, system: true };
+  }
+  if (s === 'N') {
+    const what = lvl >= 6 ? (lvl === 7 ? 'Storeslem i grand' : 'Lilleslem i grand') : lvl === 3 ? 'Utgang i grand' : 'Forslag om å spille i grand';
+    return { call, meaning: what, shows: { hp, invite: lvl === 2 }, system: false };
+  }
+  const suit = s as Suit;
+  const support = ctx.partner.len[suit] >= 4 || (ctx.partner.len[suit] >= 3 && level(call) >= 3);
+  const name = SUIT_NAME[suit];
+  let meaning: string;
+  if (lvl === 7) meaning = `Storeslem i ${name}`;
+  else if (lvl === 6) meaning = `Lilleslem i ${name}`;
+  else if ((isMajor(suit) && lvl === 4) || (!isMajor(suit) && lvl === 5)) meaning = `Utgang i ${name}`;
+  else if (support) meaning = `Støtte til makkers ${name}`;
+  else meaning = `Naturlig: viser ${name}`;
+  return {
+    call,
+    meaning,
+    shows: { hp, len: support ? {} : { [suit]: ctx.me.len[suit] >= 4 ? 5 : 4 }, trump: support ? suit : undefined },
+    system: false,
+  };
+}
+
+// ---------- Velg bud ----------
+export function chooseCall(a: Auction, hand: Hand): Choice {
+  const h = handInfo(hand);
+  const ctx = buildCtx(a, a.calls.length);
+  const rules = ctx.contested ? null : rulesFor(ctx.key);
+  if (rules) {
+    for (const r of rules)
+      if (isLegal(a, r.call) && r.when(h, ctx))
+        return { call: r.call, meaning: r.meaning, detail: r.detail, shows: r.shows, system: true };
+  }
+  return judgement(a, h, ctx);
+}
+
+const legalOr = (a: Auction, c: Call | undefined) => (c && isLegal(a, c) ? c : undefined);
+
+function cheapest(a: Auction, s: Suit | 'N'): Call | undefined {
+  for (let l = 1; l <= 7; l++) if (isLegal(a, makeBid(l, s))) return makeBid(l, s);
+  return undefined;
+}
+
+/** Bud etter skjønn når systemet ikke har en fast avtale: finn tilpass og riktig nivå. */
+function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
+  const p = ctx.partner;
+  const pMid = (p.hpMin + Math.min(p.hpMax, p.hpMin + 4)) / 2;
+  const trump = agreedTrump(ctx, h);
+  const total = h.hp + pMid + (trump ? h.lp : 0);
+  const ourContract = (() => {
+    const li = lastBidIndex(a);
+    return li >= 0 ? a.calls[li] : undefined;
+  })();
+  const pass = (why: string): Choice => ({ call: 'P', meaning: 'Pass', detail: why, shows: { hp: [ctx.me.hpMin, ctx.me.hpMax] }, system: false });
+  const bid = (c: Call, meaning: string, detail: string): Choice => ({
+    call: c,
+    meaning,
+    detail,
+    shows: { hp: [Math.max(0, h.hp - 2), h.hp + 2], trump: trump && strain(c) === trump ? trump : undefined },
+    system: false,
+  });
+  // Makkers siste bud er alltid to plasser før oss, så et krav gjelder nå.
+  const forcing = !!ctx.partnerLast?.forcing;
+  const roundTotal = Math.round(total);
+  const fitText = trump ? `Dere har tilpass i ${SUIT_NAME[trump]} og` : 'Dere har';
+  const ptsText = `${fitText} til sammen ca. ${roundTotal} poeng.`;
+
+  // Svar på Blackwood
+  if (ctx.partnerLastCall === '4N' && trump) {
+    const kc = h.aces.length + (h.kings.includes(trump) ? 1 : 0);
+    const resp = kc === 0 || kc === 3 ? '5C' : kc === 1 || kc === 4 ? '5D' : h.kings.includes(trump) ? '5S' : '5H';
+    if (isLegal(a, resp)) return bid(resp, 'Svar på Blackwood', `Du har ${kc} nøkkelkort (ess og trumfkonge).`);
+  }
+  // Etter eget Blackwood
+  if (ctx.myLastCall === '4N' && trump && ctx.partnerLastCall && isBid(ctx.partnerLastCall) && level(ctx.partnerLastCall) === 5) {
+    const mine = h.aces.length + (h.kings.includes(trump) ? 1 : 0);
+    const r = strain(ctx.partnerLastCall);
+    const opts = r === 'C' ? [0, 3] : r === 'D' ? [1, 4] : [2];
+    const theirs = opts.find((n) => n + mine <= 5) ?? opts[0];
+    const missing = 5 - mine - theirs;
+    const slam = legalOr(a, makeBid(6, trump));
+    if (missing <= 1 && slam) return bid(slam, `Lilleslem i ${SUIT_NAME[trump]}`, `Dere mangler bare ${missing} nøkkelkort.`);
+    const stop = legalOr(a, makeBid(5, trump));
+    return stop ? bid(stop, 'Stopper i 5', `Dere mangler ${missing} nøkkelkort.`) : pass(`Dere mangler ${missing} nøkkelkort.`);
+  }
+  // Makker inviterte: takk ja med god hånd
+  if (ctx.partnerLast?.invite) {
+    const mid = (ctx.me.hpMin + Math.min(ctx.me.hpMax, ctx.me.hpMin + 6)) / 2;
+    if (h.hp >= mid || total >= 25) {
+      const game = trump && isMajor(trump) ? legalOr(a, makeBid(4, trump)) : legalOr(a, '3N');
+      if (game) return bid(game, 'Takker ja til invitten', `Du har den øvre delen av det du har vist. ${ptsText}`);
+    }
+    if (!forcing) return pass('Takker nei til invitten: du har minimum.');
+  }
+  const gameCall = trump && isMajor(trump) ? makeBid(4, trump) : trump && h.len[trump] + p.len[trump] >= 9 && !h.balanced ? makeBid(5, trump) : '3N';
+  const inGame = ourContract && bidRank(ourContract) >= bidRank(gameCall);
+  if (total >= 33 && trump && legalOr(a, '4N') && !(ctx.myLastCall === '4N'))
+    return bid('4N', 'Blackwood: spør etter ess', `${ptsText} Slem kan være mulig – spør etter nøkkelkort først.`);
+  if (total >= 33 && !trump && legalOr(a, '6N')) return bid('6N', 'Lilleslem i grand', ptsText);
+  if (total >= 25 && !inGame && legalOr(a, gameCall))
+    return bid(gameCall, `Utgang i ${trump && gameCall !== '3N' ? SUIT_NAME[trump] : 'grand'}`, `${ptsText} Det holder til utgang.`);
+  const iInvited = !!ctx.myLast?.invite;
+  if (total >= 23 && total < 25 && !inGame && !iInvited) {
+    const inv = trump && isMajor(trump) ? legalOr(a, makeBid(3, trump)) : legalOr(a, '2N');
+    if (inv) return bid(inv, 'Invitt til utgang', `${ptsText} Utgang er mulig hvis makker har maks.`);
+  }
+  if (!forcing) return pass(inGame ? 'Dere er i utgang allerede.' : `${ptsText} Det er ikke nok til mer.`);
+  // Makker har krevd: finn et naturlig bud
+  const fitBid = trump ? cheapest(a, trump) : undefined;
+  if (fitBid) return bid(fitBid, `Støtte til makkers ${SUIT_NAME[trump!]}`, 'Makker har krevd, og dere har tilpass.');
+  const nt = h.balanced ? cheapest(a, 'N') : undefined;
+  if (nt && level(nt) <= 3) return bid(nt, 'Naturlig', 'Makker har krevd. Balansert hånd.');
+  const own = cheapest(a, h.longest);
+  return own ? bid(own, `Viser ${SUIT_NAME[h.longest]}`, 'Makker har krevd. Du viser din lengste farge.') : pass('Ingen fornuftige bud.');
+}
+
+// ---------- Vurdering av ditt bud ----------
+export function handFacts(hand: Hand): string {
+  const h = handInfo(hand);
+  const parts = SUITS_DESC.map((s) => `${h.len[s]} ${SUIT_NAME[s]}`);
+  return `Du har ${h.hp} hp og ${parts.slice(0, 3).join(', ')} og ${parts[3]}.`;
+}
+
+export function evaluateCall(a: Auction, hand: Hand, call: Call): Evaluation {
+  const rec = chooseCall(a, hand);
+  const yours = explainCandidate(a, call);
+  const h = handInfo(hand);
+  const ctx = buildCtx(a, a.calls.length);
+  const facts = handFacts(hand);
+  const L = callLabel;
+  if (call === rec.call) {
+    return { call, verdict: 'ok', recommended: rec, yours, text: `${L(call)}: ${rec.meaning.toLowerCase()}. ${rec.detail && !rec.system ? rec.detail.replace(/\.?$/, '. ') : ''}${facts}` };
+  }
+  // Også et systembud som passer hånden (men med lavere prioritet)?
+  const rules = ctx.contested ? null : rulesFor(ctx.key);
+  const alsoFits = rules?.some((r) => r.call === call && r.when(h, ctx));
+  const verdict: Verdict = alsoFits || !rec.system ? 'warn' : 'bad';
+  const why = (rec.system ? `${L(rec.call)} betyr «${rec.meaning.toLowerCase()}»` : `${L(rec.call)}: ${rec.detail ?? rec.meaning}`).replace(/\.$/, '');
+  const text =
+    verdict === 'warn'
+      ? `${L(call)} kan forsvares, men ${L(rec.call)} er bedre. ${why}. ${facts}`
+      : `Systemet anbefaler ${L(rec.call)}. ${why}. ${L(call)} viser derimot «${yours.meaning.toLowerCase()}». ${facts}`;
+  return { call, verdict, recommended: rec, yours, text };
+}
+
+export const suitText = (s: Suit) => `${SUIT_SYMBOL[s]} ${SUIT_NAME[s]}`;

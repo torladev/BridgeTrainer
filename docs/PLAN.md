@@ -335,7 +335,17 @@ Hver fase gir noe du kan bruke med en gang.
 
 ---
 
-## 8. Neste steg
+## 8. Status
+
+- **Fase 0 – ferdig:** Vite + React + TypeScript, design-tokens, bord med vifte-hender og
+  utdelingsanimasjon, selburose-kort, publisering via GitHub Actions.
+- **Fase 1 – første versjon ferdig:** budmotor for budgivning uten innmelding (åpninger, svar
+  på 1 i farge, 1NT med Stayman/overføringer/Smolen, 2♣ med ess-svar, Multi, svake tobud,
+  2NT, åpners gjenmelding, Blackwood 30/41) og vurderingsbud for resten. Fem øvingstemaer,
+  budboks med forklaring før du melder, tilbakemelding etter hvert bud og gjennomgang.
+  Motstanderne er stille i denne versjonen. Double dummy-tabellen kommer i fase 2.
+
+## 9. Neste steg
 1. ~~Send skjermbilde av budsystemet i Funbridge~~ – gjort, se BUDSYSTEM.md.
 2. (Valgfritt) En rask klikkbar designskisse av budboksen og bordet som artefakt.
 3. Start på fase 0 og 1 i dette repoet.

@@ -1,0 +1,27 @@
+# BridgeTrainer
+
+Øvingsapp for bridge på norsk. Du byr med en robot som makker, ser hva hvert bud betyr
+før du melder det, og får en gjennomgang etterpå. Budsystemet følger Funbridge-innstillingene
+(se [docs/BUDSYSTEM.md](docs/BUDSYSTEM.md)). Planen står i [docs/PLAN.md](docs/PLAN.md).
+
+## Kom i gang
+
+```bash
+npm install
+npm run dev      # utviklingsserver
+npm test         # tester av budmotoren
+npm run build    # bygg til dist/
+```
+
+## Oppbygning
+
+- `src/engine/` – kort, utdeling, håndvurdering og budgivningsregler
+- `src/bidding/system.ts` – budsystemet som regler (betydning, hva budet viser, hvilke hender som melder det)
+- `src/bidding/engine.ts` – robotbud, forklaringer og vurdering av dine bud
+- `src/bidding/practice.ts` – øvingstemaer og utdeling
+- `src/ui/` – bordet, budboksen, gjennomgangen og startsiden
+
+## Publisering
+
+`.github/workflows/deploy.yml` bygger og publiserer appen til GitHub Pages ved hver endring
+på `main`. Første gang må Pages slås på: Settings → Pages → Source: GitHub Actions.

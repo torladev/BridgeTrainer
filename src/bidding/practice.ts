@@ -1,0 +1,89 @@
+// Øvingsøkter: utdeling etter tema, robotbud og vurdering av dine bud.
+import { type Deal, type Seat, dealCards, handInfo, rng } from '../engine/cards';
+import { type Auction, type Call, isFinished, toAct } from '../engine/auction';
+import { type Evaluation, chooseCall, evaluateCall } from './engine';
+
+export type ThemeId = 'blandet' | 'aapning' | 'svar-farge' | 'svar-1nt' | 'svar-2';
+
+export interface Theme {
+  id: ThemeId;
+  title: string;
+  desc: string;
+}
+
+export const THEMES: Theme[] = [
+  { id: 'blandet', title: 'Blandet', desc: 'Tilfeldige spill der du eller makker åpner.' },
+  { id: 'aapning', title: 'Åpningsbud', desc: 'Du er giver. Skal du åpne, og med hva?' },
+  { id: 'svar-farge', title: 'Svar på 1 i farge', desc: 'Makker åpner 1♣, 1♦, 1♥ eller 1♠.' },
+  { id: 'svar-1nt', title: 'Svar på 1NT', desc: 'Stayman, overføringer og Smolen.' },
+  { id: 'svar-2', title: 'Svar på 2-åpninger', desc: 'Sterk 2♣, Multi 2♦, svake 2♥/2♠ og 2NT.' },
+];
+
+export interface Session {
+  theme: ThemeId;
+  seed: number;
+  deal: Deal;
+  auction: Auction;
+  evaluations: Record<number, Evaluation>;
+}
+
+/** Motstanderne holder seg stille i denne versjonen: ingen åpningsstyrke og ingen lang farge. */
+const quiet = (d: Deal) =>
+  (['E', 'W'] as Seat[]).every((s) => {
+    const h = handInfo(d[s]);
+    return h.hp <= 9 && Math.max(...Object.values(h.len)) <= 5;
+  });
+
+function fits(theme: ThemeId, d: Deal, dealer: Seat): boolean {
+  if (!quiet(d)) return false;
+  const open = (seat: Seat) => chooseCall({ dealer: seat, calls: [] }, d[seat]).call;
+  switch (theme) {
+    case 'aapning':
+      return true;
+    case 'svar-farge':
+      return ['1C', '1D', '1H', '1S'].includes(open('N'));
+    case 'svar-1nt':
+      return open('N') === '1N';
+    case 'svar-2':
+      return ['2C', '2D', '2H', '2S', '2N'].includes(open('N'));
+    case 'blandet':
+      return open(dealer) !== 'P' || open('N') !== 'P';
+  }
+}
+
+export function newSession(theme: ThemeId, seed = Math.floor(Math.random() * 2 ** 31)): Session {
+  for (let tries = 0; tries < 5000; tries++, seed++) {
+    const random = rng(seed);
+    const deal = dealCards(random);
+    const dealer: Seat = theme === 'aapning' ? 'S' : theme === 'blandet' ? (random() < 0.5 ? 'N' : 'S') : 'N';
+    if (fits(theme, deal, dealer)) return advance({ theme, seed, deal, auction: { dealer, calls: [] }, evaluations: {} });
+  }
+  throw new Error('Fant ingen passende utdeling');
+}
+
+/** Spiller av session på nytt med samme kort. */
+export function replay(s: Session): Session {
+  return advance({ ...s, auction: { dealer: s.auction.dealer, calls: [] }, evaluations: {} });
+}
+
+/** Lar robotene melde til det er din tur (Syd) eller budrunden er over. */
+export function advance(s: Session): Session {
+  const auction: Auction = { ...s.auction, calls: [...s.auction.calls] };
+  while (!isFinished(auction) && toAct(auction) !== 'S') {
+    const seat = toAct(auction);
+    const call: Call = seat === 'N' ? chooseCall(auction, s.deal.N).call : 'P';
+    auction.calls.push(call);
+  }
+  return { ...s, auction };
+}
+
+/** Du melder et bud: vurder det og la robotene fortsette. */
+export function makeCall(s: Session, call: Call): Session {
+  const ev = evaluateCall(s.auction, s.deal.S, call);
+  const index = s.auction.calls.length;
+  return advance({
+    ...s,
+    auction: { ...s.auction, calls: [...s.auction.calls, call] },
+    evaluations: { ...s.evaluations, [index]: ev },
+  });
+}

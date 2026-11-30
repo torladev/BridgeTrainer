@@ -46,7 +46,7 @@ når fargen er svakere**.
 | 1♥/1♠ – 3NT | **12–15 hp uten tilpass.** |
 | Svar på 1NT | **Stayman** (2♣), **Jacoby-overføringer** til major (2♦→♥, 2♥→♠) **og til minor**. |
 | Svar på 2NT | Stayman og Jacoby-overføringer, også til minor. |
-| Svar på 2♣ | **Ess-svar:** du svarer i fargen der du har ess. |
+| Svar på 2♣ | **Ess-svar:** du svarer i fargen der du har ess (2♥, 2♠, 3♣, 3♦). Appen bruker 2♦ = ingen ess og 2NT = to ess. |
 | Omvendt minor | Brukes ikke (1♣–3♣ / 1♦–3♦ er ikke sterke). |
 
 ---
