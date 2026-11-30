@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SEAT_NAME } from './engine/cards';
 import { type Call, contract, isFinished, seatAt, toAct } from './engine/auction';
 import { explainCall, explainCandidate } from './bidding/engine';
-import { type Session, type ThemeId, THEMES, makeCall, newSession, replay } from './bidding/practice';
+import { type Session, type ThemeId, THEMES, makeCall, newSession, replay, restoreSession } from './bidding/practice';
 import { Table } from './ui/Table';
 import { AuctionBox } from './ui/AuctionBox';
 import { BiddingBox } from './ui/BiddingBox';
@@ -14,8 +14,12 @@ import { PlayView } from './ui/PlayView';
 import type { PlayState } from './play/game';
 import { type PlayAnalysis, analyse } from './play/analysis';
 import type { Strain } from './engine/cards';
+import { History, recordToPbn } from './ui/History';
+import { type GameRecord, shareText, upsertGame } from './ui/history';
+import { dealPbn } from './play/pbn';
+import { parseDealPbn } from './play/pbnExport';
 
-type View = 'home' | 'bid' | 'play' | 'review';
+type View = 'home' | 'bid' | 'play' | 'review' | 'history';
 type Info = { kind: 'call' | 'verdict'; index: number } | null;
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Ikke helt' } as const;
 
@@ -32,6 +36,55 @@ export default function App() {
   const [play, setPlay] = useState<PlayState | null>(null);
   const [playKey, setPlayKey] = useState(0);
   const [analysis, setAnalysis] = useState<PlayAnalysis | null>(null);
+  const [games, setGames] = usePersisted<GameRecord[]>('bt-history', []);
+  const [shareMsg, setShareMsg] = useState('');
+
+  // Lagre spillet i historikken når budrunden er ferdig, og igjen når kortene er spilt
+  const auctionDone = session ? isFinished(session.auction) : false;
+  useEffect(() => {
+    if (!session || !auctionDone || !dealKey) return;
+    const evs = Object.values(session.evaluations);
+    setGames((list) => {
+      const old = list.find((g) => g.id === dealKey);
+      const rec: GameRecord = {
+        id: dealKey,
+        date: old?.date ?? new Date().toISOString(),
+        theme: session.theme,
+        seed: session.seed,
+        dealer: session.auction.dealer,
+        deal: dealPbn(session.deal),
+        calls: session.auction.calls,
+        plays: play?.plays ?? old?.plays ?? [],
+        bids: { ok: evs.filter((e) => e.verdict === 'ok').length, n: evs.length },
+      };
+      return upsertGame(list, rec);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auctionDone, dealKey, play]);
+
+  const openGame = (g: GameRecord) => {
+    const deal = parseDealPbn(g.deal);
+    const s = restoreSession(g.theme, g.seed, deal, g.dealer, g.calls);
+    const c = contract(s.auction);
+    clearTimeout(timer.current);
+    setSession(s);
+    setDealKey(g.id);
+    setSelected(null);
+    setInfo(null);
+    setAnalysis(null);
+    const p = c && g.plays.length === 52 ? { deal, trump: c.call[1] as Strain, declarer: c.declarer, plays: g.plays } : null;
+    setPlay(p);
+    setShareMsg('');
+    setView('review');
+    if (p) analyse(p).then(setAnalysis).catch(() => {});
+  };
+
+  const shareCurrent = async () => {
+    const g = games.find((x) => x.id === dealKey);
+    if (!g) return;
+    const r = await shareText('Bridgespill fra BridgeTrainer', recordToPbn(g, 1));
+    setShareMsg(r === 'copied' ? 'Spillet er kopiert som PBN – lim det inn der du vil.' : r === 'shared' ? 'Spillet er delt.' : 'Kunne ikke dele spillet.');
+  };
 
   const begin = (s: Session) => {
     clearTimeout(timer.current);
@@ -42,6 +95,7 @@ export default function App() {
     setInfo(null);
     setPlay(null);
     setAnalysis(null);
+    setShareMsg('');
     setView('bid');
   };
 
@@ -167,13 +221,14 @@ export default function App() {
       <header className="top">
         <button className="logo" onClick={() => setView('home')}>BridgeTrainer</button>
         <nav role="tablist" aria-label="Skjermer">
-          <button role="tab" aria-selected={view === 'home'} onClick={() => setView('home')}>Hjem</button>
+          <button role="tab" aria-selected={view === 'home' || view === 'history'} onClick={() => setView('home')}>Hjem</button>
           <button role="tab" aria-selected={view === 'bid' || view === 'play'} disabled={!session} onClick={() => setView(play || view === 'play' ? 'play' : 'bid')}>Bord</button>
           <button role="tab" aria-selected={view === 'review'} disabled={!finished} onClick={() => setView('review')}>Gjennomgang</button>
         </nav>
       </header>
       <main>
-        {view === 'home' && <Home progress={progress} settings={settings} onSettings={setSettings} onStart={start} />}
+        {view === 'home' && <Home progress={progress} settings={settings} onSettings={setSettings} onStart={start} games={games.length} onHistory={() => setView('history')} />}
+        {view === 'history' && <History games={games} onOpen={openGame} onClear={() => setGames([])} />}
         {view === 'bid' && session && (
           <section className="view" id="v-bid" aria-label={theme?.title}>
             <Table deal={session.deal} dealKey={dealKey} showHp={settings.showHp}>
@@ -195,7 +250,7 @@ export default function App() {
           return <PlayView key={playKey} initial={initial} help={settings.help} contractCall={c.call} onDone={finishPlay} />;
         })()}
         {view === 'review' && session && (
-          <Review session={session} play={play} analysis={analysis} onNew={() => start(session.theme)} onReplay={() => begin(replay(session))} onPlay={startPlay} />
+          <Review session={session} play={play} analysis={analysis} onNew={() => start(session.theme)} onReplay={() => begin(replay(session))} onPlay={startPlay} onShare={shareCurrent} shareMsg={shareMsg} />
         )}
       </main>
     </>

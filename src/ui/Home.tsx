@@ -11,9 +11,11 @@ interface Props {
   settings: Settings;
   onSettings: (s: Settings) => void;
   onStart: (t: ThemeId) => void;
+  games: number;
+  onHistory: () => void;
 }
 
-export function Home({ progress, settings, onSettings, onStart }: Props) {
+export function Home({ progress, settings, onSettings, onStart, games, onHistory }: Props) {
   const total = Object.values(progress).reduce((a, p) => ({ n: a.n + (p?.n ?? 0), ok: a.ok + (p?.ok ?? 0) }), { n: 0, ok: 0 });
   return (
     <section className="view" id="v-home">
@@ -45,6 +47,11 @@ export function Home({ progress, settings, onSettings, onStart }: Props) {
         <span className="ic bk" />
         <h3>Spill hele spill</h3>
         <p>By og spill kortene. Etterpå ser du hvilke kort som kostet stikk.</p>
+      </button>
+      <button className="tile" onClick={onHistory}>
+        <span className="ic bk" />
+        <h3>Tidligere spill</h3>
+        <p>{games ? `${games} spill lagret. Se gjennomgangen igjen, eller del et spill.` : 'Spillene du spiller, lagres her.'}</p>
       </button>
       <div className="settings">
         <label>

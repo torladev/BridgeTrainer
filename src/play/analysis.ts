@@ -2,7 +2,8 @@
 import { type Card, type Deal, type Seat, type Strain, type Suit, SUITS_DESC, SUIT_NAME, SUIT_SYMBOL, partnerOf, rankLabel } from '../engine/cards';
 import { DDS_SEAT, DDS_STRAIN, DDS_SUITS, cardPbn, dealPbn, ddsPosition } from './pbn';
 import { analysePlay, ddTable, solveBoard } from './dds';
-import { type PlayState, handOf, openingLeader, tricks } from './game';
+import { type PlayState, handOf, isOver, nsTricks, openingLeader, toPlay, tricks } from './game';
+import type { PlayedCard } from './pbn';
 
 export const cardText = (c: Card) => `${SUIT_SYMBOL[c.suit]}${rankLabel(c.rank)}`;
 
@@ -37,16 +38,28 @@ export async function bestContract(deal: Deal): Promise<BestContract> {
     const sTricks = row[DDS_SEAT.S];
     return { strain: s, tricks: Math.max(n, sTricks), declarer: (n >= sTricks ? 'N' : 'S') as Seat };
   });
+  return { results, best: pickBest(results) };
+}
+
+/** Poeng for kontrakten med et gitt antall stikk (uten sone, ikke doblet). */
+export const contractScore = (strain: Strain, level: number, tricks: number) => score(strain, level, tricks);
+
+/** Velger kontrakten som gir flest poeng (uten sone). Nivået er det dere ville meldt:
+ *  utgang eller slem når det står, ellers så høyt som stikkene tillater. */
+export function pickBest(results: StrainResult[]): BestContract['best'] {
+  const gameLevel = (s: Strain) => (s === 'N' ? 3 : s === 'H' || s === 'S' ? 4 : 5);
   let best: BestContract['best'] = null;
   for (const r of results) {
-    for (let level = 1; level <= r.tricks - 6; level++) {
-      const sc = score(r.strain, level, r.tricks);
-      // Velg laveste nivå som gir samme poeng (f.eks. 4♠ framfor 5♠ med 11 stikk)
-      if (!best || sc > best.score) best = { call: `${level}${r.strain}`, tricks: r.tricks, declarer: r.declarer, score: sc };
-    }
+    const max = r.tricks - 6;
+    if (max < 1) continue;
+    const level = max >= 6 ? max : max >= gameLevel(r.strain) ? gameLevel(r.strain) : max;
+    const sc = score(r.strain, level, r.tricks);
+    if (!best || sc > best.score) best = { call: `${level}${r.strain}`, tricks: r.tricks, declarer: r.declarer, score: sc };
   }
-  return { results, best };
+  return best;
 }
+
+
 
 // ---------- Plan før spillet ----------
 /** Vinnere og tapere, slik du teller dem før du spiller første kort. */
@@ -139,6 +152,23 @@ export async function bestCards(p: PlayState): Promise<Card[]> {
   return all.filter((x) => x.score === top).map((x) => x.card).sort((a, b) => b.rank - a.rank);
 }
 
+export interface Line {
+  plays: PlayedCard[]; // kortene fra og med det valgte kortet
+  ns: number; // stikk NS får totalt med denne fortsettelsen
+}
+
+/** Spiller resten av spillet med perfekt spill fra alle, etter at `first` er spilt i posisjonen før kort nr. `upto`. */
+export async function bestLine(p: PlayState, upto: number, first: Card): Promise<Line> {
+  const q: PlayState = { ...p, plays: p.plays.slice(0, upto) };
+  q.plays.push({ seat: toPlay(q), card: first });
+  while (!isOver(q)) {
+    const seat = toPlay(q);
+    const cs = await bestCards(q);
+    q.plays.push({ seat, card: cs[cs.length - 1] }); // laveste av de beste kortene
+  }
+  return { plays: q.plays.slice(upto), ns: nsTricks(q) };
+}
+
 export async function analyse(p: PlayState): Promise<PlayAnalysis> {
   const leader = openingLeader(p);
   const start = ddsPosition(p.deal, p.trump, leader, [], leader);
@@ -163,9 +193,16 @@ export async function analyse(p: PlayState): Promise<PlayAnalysis> {
 }
 
 /** Kort forklaring av en feil, med enkle tommelfingerregler der de passer. */
-export function explainNote(p: PlayState, n: PlayNote): string {
+/** Gaven fra motspillet som senere rettet opp en feil, hvis det finnes en. */
+export function recoveredBy(n: PlayNote, notes: PlayNote[]): PlayNote | undefined {
+  if (n.seat === 'E' || n.seat === 'W') return undefined;
+  return notes.find((g) => g.index > n.index && (g.seat === 'E' || g.seat === 'W'));
+}
+
+export function explainNote(p: PlayState, n: PlayNote, notes: PlayNote[] = []): string {
   const lost = n.before - n.after;
-  if (n.seat === 'E' || n.seat === 'W') return `Motspilleren ga dere ${-lost === 1 ? 'et stikk' : `${-lost} stikk`} her.`;
+  if (n.seat === 'E' || n.seat === 'W')
+    return `Motspilleren ga dere ${-lost === 1 ? 'et stikk' : `${-lost} stikk`} her – med beste motspill hadde dere fått ${-lost === 1 ? 'ett' : -lost} stikk mindre.`;
   const sub: PlayState = { ...p, plays: p.plays.slice(0, n.index) };
   const best = n.best.slice(0, 3).map(cardText).join(' eller ');
   let tip = '';
@@ -181,5 +218,12 @@ export function explainNote(p: PlayState, n: PlayNote): string {
   } else if (t.current.length === 1 && n.card.rank > n.best[0]?.rank && n.card.suit === n.best[0]?.suit) {
     tip = ' Annenhånd lavt: spar de høye kortene.';
   }
-  return `${cardText(n.card)} kostet ${lost === 1 ? 'et stikk' : `${lost} stikk`}. Bedre: ${best}.${tip}`;
+  const back = recoveredBy(n, notes);
+  const full = tricks({ ...p, plays: p.plays.slice(0, Math.floor(n.index / 4) * 4 + 4) }).completed;
+  const trickWon = full.length > Math.floor(n.index / 4) && ['N', 'S'].includes(full[Math.floor(n.index / 4)].winner);
+  const wonText = trickWon ? 'Dere vant stikket, men ' : '';
+  const cost = lost === 1 ? 'et stikk' : `${lost} stikk`;
+  if (back)
+    return `${wonText}${cardText(n.card)} ville kostet ${cost} senere mot beste motspill. Motspillet gjorde selv en feil i stikk ${Math.floor(back.index / 4) + 1} og ga det tilbake. Tryggere: ${best}.${tip}`;
+  return `${wonText}${cardText(n.card)} kostet ${cost} ${trickWon ? 'senere i spillet' : ''}. Bedre: ${best}.${tip}`.replace(' .', '.');
 }

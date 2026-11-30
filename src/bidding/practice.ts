@@ -87,3 +87,13 @@ export function makeCall(s: Session, call: Call): Session {
     evaluations: { ...s.evaluations, [index]: ev },
   });
 }
+
+/** Gjenoppretter en økt fra spillhistorikken, og regner vurderingene av budene dine ut på nytt. */
+export function restoreSession(theme: ThemeId, seed: number, deal: Deal, dealer: Seat, calls: Call[]): Session {
+  const evaluations: Record<number, Evaluation> = {};
+  calls.forEach((c, i) => {
+    const a: Auction = { dealer, calls: calls.slice(0, i) };
+    if (toAct(a) === 'S') evaluations[i] = evaluateCall(a, deal.S, c);
+  });
+  return { theme, seed, deal, auction: { dealer, calls: [...calls] }, evaluations };
+}
