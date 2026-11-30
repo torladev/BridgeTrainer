@@ -267,6 +267,22 @@ Budboksen er delt i to trykk (trinn → farge) så knappene blir store nok for t
 
 På PC vises bordet til venstre og forklaring/analyse som en fast kolonne til høyre.
 
+### Oppdatert etter designskissen
+Skisse: https://claude.ai/artifact/WNm3pqor2SK1XPFa4R937A (privat lenke).
+- **Alt på én skjerm, uten scrolling:** bordet fyller skjermen, og budboksen ligger i bunnen.
+  Forklaringen dukker opp som et kort over bordet. Gjennomgangen er delt i fanene
+  Tips, Budrunden og Spilleføringen.
+- **Ekte bord:** filtbord med treramme. Kortene vifter seg ut i hånden, og spilte kort
+  legges på bordet.
+- **Kortbakside med selburose:** åttebladet stjerne i hvitt og messing på dyp rød bunn,
+  med ramme.
+- **Budboks av tre:** trinn-faner, budkort med hele budet (f.eks. «1♠») og grønn Pass,
+  rød Dobl og blå Redobl, som i en ekte budboks. Kortet du velger, løftes og vippes opp
+  på bordet.
+- **Bevegelse:** kortene deles ut med animasjon, og robotenes budkort glir inn fra
+  plassen sin. Animasjonene slås av når «redusert bevegelse» er på.
+- Kortene bruker norske valører: E, K, D, Kn.
+
 ### Prinsipper
 - **Én ting å se på om gangen:** bordet er i fokus, forklaringer kommer når du ber om dem.
 - **Lær mens du byr – eller test deg selv:** i øvelser vises forklaringen *før* du
