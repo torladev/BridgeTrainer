@@ -41,6 +41,9 @@ export async function bestContract(deal: Deal): Promise<BestContract> {
   return { results, best: pickBest(results) };
 }
 
+/** Poeng for kontrakten med et gitt antall stikk (uten sone, ikke doblet). */
+export const contractScore = (strain: Strain, level: number, tricks: number) => score(strain, level, tricks);
+
 /** Velger kontrakten som gir flest poeng (uten sone). Nivået er det dere ville meldt:
  *  utgang eller slem når det står, ellers så høyt som stikkene tillater. */
 export function pickBest(results: StrainResult[]): BestContract['best'] {

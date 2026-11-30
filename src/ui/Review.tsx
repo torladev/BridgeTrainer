@@ -4,7 +4,7 @@ import { contract, seatAt, strain as strainOf, level as levelOf } from '../engin
 import { explainCall } from '../bidding/engine';
 import type { Session } from '../bidding/practice';
 import { type PlayState, nsTricks, trickWinner, tricks as tricksOf } from '../play/game';
-import { type BestContract, type Line, type PlayAnalysis, type PlayNote, bestContract, bestLine, cardText, explainNote, planSummary, recoveredBy } from '../play/analysis';
+import { type BestContract, type Line, type PlayAnalysis, type PlayNote, bestContract, bestLine, cardText, contractScore, explainNote, planSummary, recoveredBy } from '../play/analysis';
 import { BidText } from './Bid';
 
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Feil' } as const;
@@ -197,21 +197,29 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                   </li>
                 ))}
                 {misses.length === 0 && evs.length > 0 && <li>Alle budene dine stemte med systemet. Bra!</li>}
-                {best?.best && (
-                  <li>
-                    <b>Beste kontrakt for dere:</b> <BidText call={best.best.call} /> av {SEAT_NAME[best.best.declarer]} ({best.best.tricks} stikk med beste spill).
-                    {c && c.call === best.best.call && ' Dere havnet riktig!'}
-                    {c && c.call !== best.best.call && (() => {
-                      const dd = best.results.find((r) => r.strain === trump)?.tricks ?? 0;
-                      const need = level + 6;
-                      return dd < need ? (
-                        <> Med perfekt motspill går <BidText call={c.call} /> {need - dd} bet ({dd} stikk). Analysen ser alle kortene, så det betyr ikke at budene var feil – ved bordet beites kontrakten bare hvis motspillet finner alt.</>
-                      ) : (
-                        <> <BidText call={c.call} /> står også ({dd} stikk), men <BidText call={best.best!.call} /> gir litt flere poeng.</>
-                      );
-                    })()}
-                  </li>
-                )}
+                {best?.best && c && (() => {
+                  const bb = best.best!;
+                  const dd = best.results.find((r) => r.strain === trump)?.tricks ?? 0;
+                  const need = level + 6;
+                  const ours = contractScore(trump, level, dd);
+                  const hp = handInfo(deal.N).hp + handInfo(deal.S).hp;
+                  const isGame = (trump === 'N' && level >= 3) || ((trump === 'H' || trump === 'S') && level >= 4) || level >= 5;
+                  const pts = (n: number) => (n >= 0 ? `${n} poeng` : `${n}`);
+                  if (c.call === bb.call)
+                    return <li><b>Med alle kortene synlige</b> er <BidText call={c.call} /> den kontrakten som gir mest ({bb.tricks} stikk, {pts(bb.score)}). Dere havnet riktig!</li>;
+                  return (
+                    <li>
+                      <b>Med alle kortene synlige</b> (perfekt spill fra alle):{' '}
+                      <BidText call={c.call} /> gir {dd} stikk ({dd >= need ? pts(ours) : `${need - dd} bet, ${ours}`}), mens{' '}
+                      <BidText call={bb.call} /> gir {bb.tricks} stikk ({pts(bb.score)}).
+                      {dd < need && isGame && hp >= 25 && (
+                        <> Men ved bordet ser ingen alle kortene. <BidText call={c.call} /> gir {contractScore(trump, level, need)} poeng når den står, og med {hp} hp sammen er det riktig å melde utgang – den beites bare med perfekt motspill.</>
+                      )}
+                      {dd < need && !(isGame && hp >= 25) && <> Kontrakten var litt for høy for disse kortene.</>}
+                      {dd >= need && <> Begge står – forskjellen er bare poengene.</>}
+                    </li>
+                  );
+                })()}
               </ul>
               <div className="acts">
                 {c && !play && <button className="btn brass" onClick={onPlay}>Spill kortene</button>}
