@@ -48,8 +48,10 @@ export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPl
   useLayoutEffect(() => {
     const { W, H } = size;
     if (!W) return;
-    const cw = W < 520 ? 42 : 56;
-    const ch = Math.round(cw * 1.45);
+    // Kortstørrelse etter både bredde og høyde: to hender og stikket i midten må få plass
+    const base = W < 520 ? 42 : 56;
+    const ch = Math.max(36, Math.min(Math.round(base * 1.45), Math.floor((H - 24) / 4.4)));
+    const cw = Math.round(ch / 1.45);
     const bw = Math.round(cw * 0.72);
     const bh = Math.round(bw * 1.45);
     felt.current!.style.setProperty('--ch', `${ch}px`);

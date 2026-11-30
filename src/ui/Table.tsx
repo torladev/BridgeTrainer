@@ -20,8 +20,10 @@ export function Table({ deal, dealKey, showHp, children }: Props) {
     const el = felt.current!;
     const W = el.clientWidth;
     const H = el.clientHeight;
-    const cw = W < 520 ? 44 : 58;
-    const ch = Math.round(cw * 1.45);
+    // Kortstørrelse etter både bredde og høyde (liggende mobil har lite høyde)
+    const base = W < 520 ? 44 : 58;
+    const ch = Math.max(40, Math.min(Math.round(base * 1.45), Math.floor((H - 30) / 4.4)));
+    const cw = Math.round(ch / 1.45);
     const bw = Math.round(cw * 0.72);
     const bh = Math.round(bw * 1.45);
     el.style.setProperty('--ch', `${ch}px`);
