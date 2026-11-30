@@ -2,7 +2,8 @@
 import { type Card, type Deal, type Seat, type Strain, type Suit, SUITS_DESC, SUIT_NAME, SUIT_SYMBOL, partnerOf, rankLabel } from '../engine/cards';
 import { DDS_SEAT, DDS_STRAIN, DDS_SUITS, cardPbn, dealPbn, ddsPosition } from './pbn';
 import { analysePlay, ddTable, solveBoard } from './dds';
-import { type PlayState, handOf, openingLeader, tricks } from './game';
+import { type PlayState, handOf, isOver, nsTricks, openingLeader, toPlay, tricks } from './game';
+import type { PlayedCard } from './pbn';
 
 export const cardText = (c: Card) => `${SUIT_SYMBOL[c.suit]}${rankLabel(c.rank)}`;
 
@@ -139,6 +140,23 @@ export async function bestCards(p: PlayState): Promise<Card[]> {
   return all.filter((x) => x.score === top).map((x) => x.card).sort((a, b) => b.rank - a.rank);
 }
 
+export interface Line {
+  plays: PlayedCard[]; // kortene fra og med det valgte kortet
+  ns: number; // stikk NS får totalt med denne fortsettelsen
+}
+
+/** Spiller resten av spillet med perfekt spill fra alle, etter at `first` er spilt i posisjonen før kort nr. `upto`. */
+export async function bestLine(p: PlayState, upto: number, first: Card): Promise<Line> {
+  const q: PlayState = { ...p, plays: p.plays.slice(0, upto) };
+  q.plays.push({ seat: toPlay(q), card: first });
+  while (!isOver(q)) {
+    const seat = toPlay(q);
+    const cs = await bestCards(q);
+    q.plays.push({ seat, card: cs[cs.length - 1] }); // laveste av de beste kortene
+  }
+  return { plays: q.plays.slice(upto), ns: nsTricks(q) };
+}
+
 export async function analyse(p: PlayState): Promise<PlayAnalysis> {
   const leader = openingLeader(p);
   const start = ddsPosition(p.deal, p.trump, leader, [], leader);
@@ -189,8 +207,11 @@ export function explainNote(p: PlayState, n: PlayNote, notes: PlayNote[] = []): 
     tip = ' Annenhånd lavt: spar de høye kortene.';
   }
   const back = recoveredBy(n, notes);
+  const full = tricks({ ...p, plays: p.plays.slice(0, Math.floor(n.index / 4) * 4 + 4) }).completed;
+  const trickWon = full.length > Math.floor(n.index / 4) && ['N', 'S'].includes(full[Math.floor(n.index / 4)].winner);
+  const wonText = trickWon ? 'Dere vant stikket, men ' : '';
   const cost = lost === 1 ? 'et stikk' : `${lost} stikk`;
   if (back)
-    return `${cardText(n.card)} ville kostet ${cost} mot beste motspill, men motspillet gjorde en feil i stikk ${Math.floor(back.index / 4) + 1} og ga det tilbake. Tryggere: ${best}.${tip}`;
-  return `${cardText(n.card)} kostet ${cost}. Bedre: ${best}.${tip}`;
+    return `${wonText}${cardText(n.card)} ville kostet ${cost} senere mot beste motspill. Motspillet gjorde selv en feil i stikk ${Math.floor(back.index / 4) + 1} og ga det tilbake. Tryggere: ${best}.${tip}`;
+  return `${wonText}${cardText(n.card)} kostet ${cost} ${trickWon ? 'senere i spillet' : ''}. Bedre: ${best}.${tip}`.replace(' .', '.');
 }

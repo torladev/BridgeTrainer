@@ -193,3 +193,11 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .about p { margin: 4px 0 8px; max-width: 70ch; }
 .about a { color: inherit; }
 .tl .cost.recovered { background: transparent; color: var(--bad); border: 2px solid var(--bad); }
+
+/* «Vis hvorfor» – to fortsettelser med perfekt spill */
+.line { margin-top: 8px; }
+.line .lt { margin: 0 0 4px; font-weight: 700; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.line ol { margin: 0; padding-left: 26px; font-size: 14px; }
+.line li { margin-bottom: 3px; }
+.line li > span { margin-right: 10px; white-space: nowrap; }
+.line li > span.win { font-weight: 700; }

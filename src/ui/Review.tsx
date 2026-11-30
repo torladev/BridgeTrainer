@@ -3,8 +3,8 @@ import { type Hand, type Seat, type Strain, SEAT_NAME, SUITS_DESC, SUIT_SYMBOL, 
 import { contract, seatAt, strain as strainOf, level as levelOf } from '../engine/auction';
 import { explainCall } from '../bidding/engine';
 import type { Session } from '../bidding/practice';
-import { type PlayState, nsTricks, tricks as tricksOf } from '../play/game';
-import { type BestContract, type PlayAnalysis, bestContract, explainNote, planSummary, recoveredBy } from '../play/analysis';
+import { type PlayState, nsTricks, trickWinner, tricks as tricksOf } from '../play/game';
+import { type BestContract, type Line, type PlayAnalysis, type PlayNote, bestContract, bestLine, cardText, explainNote, planSummary, recoveredBy } from '../play/analysis';
 import { BidText } from './Bid';
 
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Feil' } as const;
@@ -26,6 +26,58 @@ function HandText({ seat, hand, ns, style }: { seat: Seat; hand: Hand; ns?: bool
           </span>
         </span>
       ))}
+    </div>
+  );
+}
+
+const SHORT: Record<Seat, string> = { N: 'N', E: 'Ø', S: 'S', W: 'V' };
+
+function LineView({ play, note, line, title }: { play: PlayState; note: PlayNote; line: Line; title: React.ReactNode }) {
+  const start = Math.floor(note.index / 4) * 4;
+  const seq = [...play.plays.slice(start, note.index), ...line.plays];
+  const groups = [];
+  for (let i = 0; i < seq.length; i += 4) groups.push(seq.slice(i, i + 4));
+  return (
+    <div className="line">
+      <p className="lt">{title} <span className="tag ok">{line.ns} stikk til dere</span></p>
+      <ol start={start / 4 + 1}>
+        {groups.map((g, i) => {
+          const w = g.length === 4 ? trickWinner(g, play.trump) : null;
+          return (
+            <li key={i}>
+              {g.map((x, k) => (
+                <span key={k} className={x.seat === w ? 'win' : ''}>
+                  {SHORT[x.seat]} <span className={isRed(x.card.suit) ? 'red' : ''}>{cardText(x.card)}</span>
+                </span>
+              ))}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function Why({ play, note }: { play: PlayState; note: PlayNote }) {
+  const [lines, setLines] = useState<{ yours: Line; better: Line } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setLines(null), [note.index]);
+  const alt = note.best[note.best.length - 1];
+  if (!alt) return null;
+  if (!lines)
+    return (
+      <button className="btn ghost" style={{ marginTop: 8 }} disabled={busy} onClick={async () => {
+        setBusy(true);
+        const [yours, better] = await Promise.all([bestLine(play, note.index, note.card), bestLine(play, note.index, alt)]);
+        setLines({ yours, better });
+        setBusy(false);
+      }}>{busy ? 'Regner …' : 'Vis hvorfor'}</button>
+    );
+  return (
+    <div className="why2">
+      <p className="why" style={{ margin: '8px 0 4px' }}>Begge fortsettelsene er spilt med perfekt spill fra alle fire. Fet: vinneren av stikket.</p>
+      <LineView play={play} note={note} line={lines.yours} title={<>Med {cardText(note.card)}, slik du spilte:</>} />
+      <LineView play={play} note={note} line={lines.better} title={<>Med {cardText(alt)} i stedet:</>} />
     </div>
   );
 }
@@ -194,7 +246,12 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay }: Pro
                 <>
                   <b>Stikk {sel + 1}</b> – {SEAT_NAME[tricks[sel].cards[0].seat]} spilte ut, {SEAT_NAME[tricks[sel].winner]} vant.
                   {!analysis && <p className="why">Analyserer …</p>}
-                  {costIdx(sel).map((n) => <p key={n.index} style={{ margin: '6px 0 0' }}>{explainNote(play, n, analysis?.notes)}</p>)}
+                  {costIdx(sel).map((n) => (
+                    <div key={n.index}>
+                      <p style={{ margin: '6px 0 0' }}>{explainNote(play, n, analysis?.notes)}</p>
+                      {(n.seat === 'N' || n.seat === 'S') && <Why play={play} note={n} />}
+                    </div>
+                  ))}
                   {analysis && costIdx(sel).length === 0 && <p className="why" style={{ marginTop: 6 }}>Ingen stikk gikk tapt i dette stikket.</p>}
                 </>
               )}
