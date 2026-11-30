@@ -57,6 +57,15 @@ export function Home({ progress, settings, onSettings, onStart }: Props) {
         </label>
       </div>
       <p className="foot">Budsystem: 5-korts major, 1NT 15–17, sterk 2♣, Multi 2♦ – som i Funbridge-innstillingene dine.</p>
+      <details className="about">
+        <summary>Om appen</summary>
+        <p>
+          BridgeTrainer er laget for å øve på bridge alene. Analysen av spillet bruker DDS (Double Dummy Solver)
+          av Bo Haglund og Soren Hein, via <a href="https://github.com/bookchris/bridge-dds-js">bridge-dds</a> av
+          Christopher Book, begge med Apache-lisens 2.0.
+        </p>
+        <p><a href="THIRD_PARTY_LICENSES.txt">Se lisenser for tredjeparts kode</a></p>
+      </details>
     </section>
   );
 }
