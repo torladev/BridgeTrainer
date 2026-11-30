@@ -20,9 +20,9 @@ export function Home({ progress, settings, onSettings, onStart }: Props) {
       <div className="hero">
         <div>
           <div>
-            <h1>Øv på budgivning</h1>
+            <h1>Øv på bridge</h1>
             <p>
-              Du sitter Syd med en robot som makker. Trykk på et bud for å se hva det betyr før du melder.
+              Du sitter Syd med en robot som makker. Trykk på et bud for å se hva det betyr før du melder, og spill kortene etterpå.
               {total.n > 0 && ` Så langt har ${total.ok} av ${total.n} bud stemt med systemet.`}
             </p>
           </div>
@@ -41,11 +41,11 @@ export function Home({ progress, settings, onSettings, onStart }: Props) {
           </button>
         );
       })}
-      <div className="tile soon" aria-disabled="true">
+      <button className="tile" onClick={() => onStart('blandet')}>
         <span className="ic bk" />
         <h3>Spill hele spill</h3>
-        <p>Spilleføring med analyse kommer i neste versjon.</p>
-      </div>
+        <p>By og spill kortene. Etterpå ser du hvilke kort som kostet stikk.</p>
+      </button>
       <div className="settings">
         <label>
           <input type="checkbox" id="opt-help" checked={settings.help} onChange={(e) => onSettings({ ...settings, help: e.target.checked })} />
@@ -57,6 +57,15 @@ export function Home({ progress, settings, onSettings, onStart }: Props) {
         </label>
       </div>
       <p className="foot">Budsystem: 5-korts major, 1NT 15–17, sterk 2♣, Multi 2♦ – som i Funbridge-innstillingene dine.</p>
+      <details className="about">
+        <summary>Om appen</summary>
+        <p>
+          BridgeTrainer er laget for å øve på bridge alene. Analysen av spillet bruker DDS (Double Dummy Solver)
+          av Bo Haglund og Soren Hein, via <a href="https://github.com/bookchris/bridge-dds-js">bridge-dds</a> av
+          Christopher Book, begge med Apache-lisens 2.0.
+        </p>
+        <p><a href="THIRD_PARTY_LICENSES.txt">Se lisenser for tredjeparts kode</a></p>
+      </details>
     </section>
   );
 }

@@ -1,11 +1,15 @@
-import { useState } from 'react';
-import { type Hand, type Seat, SEAT_NAME, SUITS_DESC, SUIT_SYMBOL, handInfo, isRed, rankLabel } from '../engine/cards';
-import { contract, seatAt } from '../engine/auction';
+import { useEffect, useState } from 'react';
+import { type Hand, type Seat, type Strain, SEAT_NAME, SUITS_DESC, SUIT_SYMBOL, handInfo, isRed, rankLabel } from '../engine/cards';
+import { contract, seatAt, strain as strainOf, level as levelOf } from '../engine/auction';
 import { explainCall } from '../bidding/engine';
 import type { Session } from '../bidding/practice';
+import { type PlayState, nsTricks, tricks as tricksOf } from '../play/game';
+import { type BestContract, type PlayAnalysis, bestContract, explainNote, planSummary } from '../play/analysis';
 import { BidText } from './Bid';
 
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Feil' } as const;
+const TRICK_POS: Record<Seat, [number, number]> = { N: [37, 2], S: [37, 59], W: [0, 30], E: [74, 30] };
+const FROM: Record<Seat, [string, string]> = { N: ['0', '-40px'], S: ['0', '40px'], W: ['-40px', '0'], E: ['40px', '0'] };
 
 function HandText({ seat, hand, ns, style }: { seat: Seat; hand: Hand; ns?: boolean; style: React.CSSProperties }) {
   return (
@@ -28,18 +32,62 @@ function HandText({ seat, hand, ns, style }: { seat: Seat; hand: Hand; ns?: bool
 
 interface Props {
   session: Session;
+  play: PlayState | null;
+  analysis: PlayAnalysis | null;
   onNew: () => void;
   onReplay: () => void;
+  onPlay: () => void;
 }
 
-/** Gjennomgang etter budrunden: alle hender, tips og hvert bud med vurdering. */
-export function Review({ session, onNew, onReplay }: Props) {
-  const [tab, setTab] = useState<'tips' | 'bud'>('tips');
+/** Gjennomgang: alle hender, tips, budrunden bud for bud og spilleføringen stikk for stikk. */
+export function Review({ session, play, analysis, onNew, onReplay, onPlay }: Props) {
   const { deal, auction, evaluations } = session;
   const c = contract(auction);
+  const [tab, setTab] = useState<'tips' | 'bud' | 'spill'>('tips');
+  const [best, setBest] = useState<BestContract | null>(null);
+  const tricks = play ? tricksOf(play).completed : [];
+  const costIdx = (i: number) => analysis?.notes.filter((n) => Math.floor(n.index / 4) === i) ?? [];
+  const firstCost = tricks.findIndex((_, i) => costIdx(i).some((n) => n.seat === 'N' || n.seat === 'S'));
+  const [sel, setSel] = useState(Math.max(0, firstCost));
+  useEffect(() => setSel(Math.max(0, firstCost)), [firstCost]);
+  useEffect(() => {
+    let live = true;
+    bestContract(deal).then((b) => live && setBest(b)).catch(() => {});
+    return () => { live = false; };
+  }, [deal]);
+
   const evs = Object.entries(evaluations).map(([i, e]) => ({ i: Number(i), ...e }));
   const misses = evs.filter((e) => e.verdict !== 'ok');
   const okCount = evs.length - misses.length;
+  const level = c ? levelOf(c.call) : 0;
+  const trump = c ? (strainOf(c.call) as Strain) : 'N';
+  const made = play ? nsTricks(play) : 0;
+  const nsNotes = analysis?.notes.filter((n) => n.seat === 'N' || n.seat === 'S') ?? [];
+
+  const center = () => {
+    if (tab === 'spill' && play && tricks[sel])
+      return (
+        <div className="tz" key={sel}>
+          {tricks[sel].cards.map((x, k) => {
+            const [l, t] = TRICK_POS[x.seat];
+            const [dx, dy] = FROM[x.seat];
+            return (
+              <div key={k} className={`cd fc${isRed(x.card.suit) ? ' r' : ''}`} data-s={SUIT_SYMBOL[x.card.suit]}
+                style={{ left: l, top: t, ['--dx' as string]: dx, ['--dy' as string]: dy, animationDelay: `${k * 110}ms` }}>
+                <span>{rankLabel(x.card.rank)}</span>
+                <em>{SUIT_SYMBOL[x.card.suit]}</em>
+              </div>
+            );
+          })}
+        </div>
+      );
+    return (
+      <div className="badge">
+        {c ? <BidText call={c.call} /> : 'Pass'}
+        <small>{c ? `av ${SEAT_NAME[c.declarer]}${play ? ` · ${made} stikk` : ''}` : 'Alle passet'}</small>
+      </div>
+    );
+  };
 
   return (
     <section className="view" id="v-rev">
@@ -49,45 +97,58 @@ export function Review({ session, onNew, onReplay }: Props) {
           <HandText seat="W" hand={deal.W} style={{ left: 12, top: '50%', transform: 'translateY(-50%)' }} />
           <HandText seat="E" hand={deal.E} style={{ right: 12, top: '50%', transform: 'translateY(-50%)', textAlign: 'right' }} />
           <HandText seat="S" hand={deal.S} ns style={{ left: '50%', bottom: 8, transform: 'translateX(-50%)' }} />
-          <div className="badge">
-            {c ? <BidText call={c.call} /> : 'Pass'}
-            <small>{c ? `av ${SEAT_NAME[c.declarer]}` : 'Alle passet'}</small>
-          </div>
+          {center()}
         </div>
       </div>
       <div className="panel">
         <div className="ph">
           <h2>Gjennomgang</h2>
-          <span className={`tag ${misses.length === 0 ? 'ok' : misses.some((m) => m.verdict === 'bad') ? 'bad' : 'warn'}`}>
-            {okCount} av {evs.length} bud stemte
-          </span>
+          {evs.length > 0 && (
+            <span className={`tag ${misses.length === 0 ? 'ok' : misses.some((m) => m.verdict === 'bad') ? 'bad' : 'warn'}`}>
+              {okCount} av {evs.length} bud stemte
+            </span>
+          )}
         </div>
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'tips'} onClick={() => setTab('tips')}>Tips</button>
           <button role="tab" aria-selected={tab === 'bud'} onClick={() => setTab('bud')}>Budrunden</button>
+          {play && <button role="tab" aria-selected={tab === 'spill'} onClick={() => setTab('spill')}>Spilleføringen</button>}
         </div>
         <div className="pc">
           {tab === 'tips' && (
             <>
-              {misses.length === 0 ? (
-                <p style={{ marginTop: 0 }}>Alle budene dine stemte med systemet. Bra!</p>
-              ) : (
-                <ul>
-                  {misses.map((m) => (
-                    <li key={m.i}>
-                      <b>
-                        Du meldte <BidText call={m.call} />, systemet anbefaler <BidText call={m.recommended.call} />.
-                      </b>{' '}
-                      {m.text}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <ul>
+                {play && c && (
+                  <li>
+                    <b>
+                      <BidText call={c.call} /> av {SEAT_NAME[c.declarer]}: {made} stikk –{' '}
+                      {made >= level + 6 ? `kontrakten står${made > level + 6 ? ` med ${made - level - 6} overstikk` : ''}` : `${level + 6 - made} bet`}.
+                    </b>{' '}
+                    {analysis ? `Med beste spill kunne dere tatt ${analysis.start} stikk.` : 'Analyserer spillet …'}
+                  </li>
+                )}
+                {c && (play || evs.length > 0) && <li><b>Planen:</b> {planSummary(deal, trump, c.declarer, level)}</li>}
+                {nsNotes.slice(0, 3).map((n) => (
+                  <li key={n.index}><b>Stikk {Math.floor(n.index / 4) + 1}:</b> {explainNote(play!, n)}</li>
+                ))}
+                {misses.map((m) => (
+                  <li key={m.i}>
+                    <b>Du meldte <BidText call={m.call} />, systemet anbefaler <BidText call={m.recommended.call} />.</b> {m.text}
+                  </li>
+                ))}
+                {misses.length === 0 && evs.length > 0 && <li>Alle budene dine stemte med systemet. Bra!</li>}
+                {best?.best && (
+                  <li>
+                    <b>Beste kontrakt for dere:</b> <BidText call={best.best.call} /> av {SEAT_NAME[best.best.declarer]} ({best.best.tricks} stikk med beste spill).
+                    {c && c.call === best.best.call ? ' Dere havnet riktig!' : ''}
+                  </li>
+                )}
+              </ul>
               <div className="acts">
-                <button className="btn brass" onClick={onNew}>Ny hånd</button>
+                {c && !play && <button className="btn brass" onClick={onPlay}>Spill kortene</button>}
+                <button className={`btn${c && !play ? '' : ' brass'}`} onClick={onNew}>Ny hånd</button>
                 <button className="btn ghost" onClick={onReplay}>Prøv samme hånd igjen</button>
               </div>
-              <p className="why" style={{ marginTop: 12 }}>Spill av kortene med analyse kommer i neste versjon.</p>
             </>
           )}
           {tab === 'bud' &&
@@ -97,9 +158,7 @@ export function Review({ session, onNew, onReplay }: Props) {
               const e = explainCall(auction, i);
               return (
                 <div className="ln" key={i}>
-                  <span className="bb">
-                    {SEAT_NAME[seat][0] === 'Ø' ? 'Ø' : SEAT_NAME[seat][0]} <BidText call={call} />
-                  </span>
+                  <span className="bb">{seat === 'E' ? 'Ø' : seat === 'W' ? 'V' : seat} <BidText call={call} /></span>
                   <div>
                     {ev && <span className={`tag ${ev.verdict}`}>{VERDICT[ev.verdict]}</span>}
                     {e.meaning}
@@ -109,8 +168,40 @@ export function Review({ session, onNew, onReplay }: Props) {
                 </div>
               );
             })}
+          {tab === 'spill' && play && (
+            <>
+              <p className="why" style={{ marginTop: 0 }}>Trykk på et stikk. Rødt: du mistet et stikk. Gult: motspillet ga dere et stikk.</p>
+              <div className="tl">
+                {tricks.map((tr, i) => {
+                  const notes = costIdx(i);
+                  const cls = notes.some((n) => n.seat === 'N' || n.seat === 'S') ? 'cost' : notes.length ? 'gift' : tr.winner === 'N' || tr.winner === 'S' ? 'ns' : '';
+                  return (
+                    <button key={i} className={cls} aria-pressed={i === sel} onClick={() => setSel(i)} aria-label={`Stikk ${i + 1}`}>{i + 1}</button>
+                  );
+                })}
+              </div>
+              {tricks[sel] && (
+                <>
+                  <b>Stikk {sel + 1}</b> – {SEAT_NAME[tricks[sel].cards[0].seat]} spilte ut, {SEAT_NAME[tricks[sel].winner]} vant.
+                  {!analysis && <p className="why">Analyserer …</p>}
+                  {costIdx(sel).map((n) => <p key={n.index} style={{ margin: '6px 0 0' }}>{explainNote(play, n)}</p>)}
+                  {analysis && costIdx(sel).length === 0 && <p className="why" style={{ marginTop: 6 }}>Ingen stikk gikk tapt i dette stikket.</p>}
+                </>
+              )}
+              {best && (
+                <>
+                  <p style={{ margin: '14px 0 0', fontWeight: 700 }}>Stikk med beste spill (Nord/Syd som spillefører)</p>
+                  <table className="ddt">
+                    <thead><tr>{best.results.map((r) => <th key={r.strain}>{r.strain === 'N' ? 'NT' : SUIT_SYMBOL[r.strain]}</th>)}</tr></thead>
+                    <tbody><tr>{best.results.map((r) => <td key={r.strain} className={best.best && r.strain === strainOf(best.best.call) ? 'best' : ''}>{r.tricks}</td>)}</tr></tbody>
+                  </table>
+                </>
+              )}
+            </>
+          )}
         </div>
       </div>
     </section>
   );
 }
+

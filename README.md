@@ -19,9 +19,18 @@ npm run build    # bygg til dist/
 - `src/bidding/system.ts` – budsystemet som regler (betydning, hva budet viser, hvilke hender som melder det)
 - `src/bidding/engine.ts` – robotbud, forklaringer og vurdering av dine bud
 - `src/bidding/practice.ts` – øvingstemaer og utdeling
-- `src/ui/` – bordet, budboksen, gjennomgangen og startsiden
+- `src/play/` – kortspillet, robotenes motspill og analyse med DDS (double dummy-løseren
+  [bridge-dds](https://github.com/bookchris/bridge-dds-js), Apache-2.0, kjører i en bakgrunnstråd)
+- `src/ui/` – bordet, budboksen, spillebordet, gjennomgangen og startsiden
+
+## Lisenser for tredjeparts kode
+
+Appen bruker DDS via bridge-dds (Apache-2.0) og React (MIT). Lisenstekstene ligger i
+[public/THIRD_PARTY_LICENSES.txt](public/THIRD_PARTY_LICENSES.txt), og publiseres sammen
+med appen. Den kan også åpnes fra «Om appen» på startsiden.
 
 ## Publisering
 
 `.github/workflows/deploy.yml` bygger og publiserer appen til GitHub Pages ved hver endring
 på `main`. Første gang må Pages slås på: Settings → Pages → Source: GitHub Actions.
+Med en gratis GitHub-konto må repoet være offentlig for at Pages skal virke.
