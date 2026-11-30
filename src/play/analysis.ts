@@ -38,16 +38,25 @@ export async function bestContract(deal: Deal): Promise<BestContract> {
     const sTricks = row[DDS_SEAT.S];
     return { strain: s, tricks: Math.max(n, sTricks), declarer: (n >= sTricks ? 'N' : 'S') as Seat };
   });
+  return { results, best: pickBest(results) };
+}
+
+/** Velger kontrakten som gir flest poeng (uten sone). Nivået er det dere ville meldt:
+ *  utgang eller slem når det står, ellers så høyt som stikkene tillater. */
+export function pickBest(results: StrainResult[]): BestContract['best'] {
+  const gameLevel = (s: Strain) => (s === 'N' ? 3 : s === 'H' || s === 'S' ? 4 : 5);
   let best: BestContract['best'] = null;
   for (const r of results) {
-    for (let level = 1; level <= r.tricks - 6; level++) {
-      const sc = score(r.strain, level, r.tricks);
-      // Velg laveste nivå som gir samme poeng (f.eks. 4♠ framfor 5♠ med 11 stikk)
-      if (!best || sc > best.score) best = { call: `${level}${r.strain}`, tricks: r.tricks, declarer: r.declarer, score: sc };
-    }
+    const max = r.tricks - 6;
+    if (max < 1) continue;
+    const level = max >= 6 ? max : max >= gameLevel(r.strain) ? gameLevel(r.strain) : max;
+    const sc = score(r.strain, level, r.tricks);
+    if (!best || sc > best.score) best = { call: `${level}${r.strain}`, tricks: r.tricks, declarer: r.declarer, score: sc };
   }
-  return { results, best };
+  return best;
 }
+
+
 
 // ---------- Plan før spillet ----------
 /** Vinnere og tapere, slik du teller dem før du spiller første kort. */

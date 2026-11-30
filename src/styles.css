@@ -201,3 +201,16 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .line li { margin-bottom: 3px; }
 .line li > span { margin-right: 10px; white-space: nowrap; }
 .line li > span.win { font-weight: 700; }
+
+/* Tidligere spill */
+#v-history { align-content: start; overflow: auto; padding-bottom: 8px; }
+.hh { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.hh h1 { font: 400 28px/1.1 'Young Serif', serif; margin: 6px 0; letter-spacing: -0.02em; }
+.empty-h { color: var(--muted); max-width: 50ch; }
+.games { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.game { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.gmain { display: grid; gap: 2px; }
+.gc { font: 400 22px/1.1 'Young Serif', serif; }
+.gc small { font: 14px 'Atkinson Hyperlegible', sans-serif; color: var(--muted); }
+.gmeta, .gres { font-size: 14px; color: var(--muted); }
+.gstat { font-size: 13px; color: var(--ok); font-weight: 700; }

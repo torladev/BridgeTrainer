@@ -89,10 +89,12 @@ interface Props {
   onNew: () => void;
   onReplay: () => void;
   onPlay: () => void;
+  onShare: () => void;
+  shareMsg: string;
 }
 
 /** Gjennomgang: alle hender, tips, budrunden bud for bud og spilleføringen stikk for stikk. */
-export function Review({ session, play, analysis, onNew, onReplay, onPlay }: Props) {
+export function Review({ session, play, analysis, onNew, onReplay, onPlay, onShare, shareMsg }: Props) {
   const { deal, auction, evaluations } = session;
   const c = contract(auction);
   const [tab, setTab] = useState<'tips' | 'bud' | 'spill'>('tips');
@@ -198,7 +200,16 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay }: Pro
                 {best?.best && (
                   <li>
                     <b>Beste kontrakt for dere:</b> <BidText call={best.best.call} /> av {SEAT_NAME[best.best.declarer]} ({best.best.tricks} stikk med beste spill).
-                    {c && c.call === best.best.call ? ' Dere havnet riktig!' : ''}
+                    {c && c.call === best.best.call && ' Dere havnet riktig!'}
+                    {c && c.call !== best.best.call && (() => {
+                      const dd = best.results.find((r) => r.strain === trump)?.tricks ?? 0;
+                      const need = level + 6;
+                      return dd < need ? (
+                        <> Med perfekt motspill går <BidText call={c.call} /> {need - dd} bet ({dd} stikk). Analysen ser alle kortene, så det betyr ikke at budene var feil – ved bordet beites kontrakten bare hvis motspillet finner alt.</>
+                      ) : (
+                        <> <BidText call={c.call} /> står også ({dd} stikk), men <BidText call={best.best!.call} /> gir litt flere poeng.</>
+                      );
+                    })()}
                   </li>
                 )}
               </ul>
@@ -206,7 +217,9 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay }: Pro
                 {c && !play && <button className="btn brass" onClick={onPlay}>Spill kortene</button>}
                 <button className={`btn${c && !play ? '' : ' brass'}`} onClick={onNew}>Ny hånd</button>
                 <button className="btn ghost" onClick={onReplay}>Prøv samme hånd igjen</button>
+                <button className="btn ghost" onClick={onShare}>Del spillet</button>
               </div>
+              {shareMsg && <p className="why" style={{ marginTop: 8 }}>{shareMsg}</p>}
             </>
           )}
           {tab === 'bud' &&
