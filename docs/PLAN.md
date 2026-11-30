@@ -59,12 +59,42 @@ Budsystemet ligger i egne datafiler, så det er lett å justere senere.
 - Temaøvelser: «Åpningsbud», «Svar på 1NT», «Stayman», «Overføringer», «Gjenmelding»
   osv. Kortene deles slik at temaet faktisk oppstår.
 
-### 3.2 Spill hele spill
-- Bud og spill hele spillet mot tre roboter (du er alltid Syd, eller spillefører hvis
-  makker blir blindemann – du styrer begge hender).
-- **Analyse etterpå**, kort for kort: «Dette kortet kostet ett stikk – ♠K var bedre.»
-  Stikk-for-stikk-tidslinje der du kan spole frem og tilbake.
-- Resultat sammenlignet med «par» (beste mulige resultat for begge parter).
+### 3.2 Spill hele spill – med gjennomgang etterpå
+Du byr og spiller et helt spill fra start til slutt, som på Funbridge. Etterpå får du
+**én samlet gjennomgang av både budrunden og spilleføringen i akkurat det spillet**.
+
+**Under spillet**
+- Bud og spill mot tre roboter. Du sitter Syd. Blir makker spillefører, spiller du
+  begge hendene, slik at du alltid får øve på spilleføring.
+- Du velger hvor mye hjelp du vil ha mens du spiller:
+  - **Med hjelp:** budforklaringer i budboksen, som i budøvelsene.
+  - **Uten hjelp («som på Funbridge»):** ingen forklaringer eller hint underveis. Du
+    får bare tilbakemelding etterpå. Robotenes bud kan du fortsatt trykke på for å se
+    hva de betyr, som på Funbridge.
+- Du kan når som helst trykke «Gi opp resten» (claim) eller la appen spille ferdig.
+
+**Gjennomgang etterpå – samme spill, i rekkefølge**
+1. **Oppsummering:** kontrakt, resultat, hva som var mulig (beste kontrakt og «par»),
+   og de 2–3 viktigste tipsene fra spillet øverst.
+2. **Budrunden:** hele budrunden vist bud for bud med alle fire hender synlige. Hvert
+   av budene dine får riktig / akseptabelt / feil og en kort begrunnelse. Der du bød
+   feil, vises det anbefalte budet og hvordan budrunden kunne fortsatt
+   (f.eks. «Med 3♥ hadde makker meldt 4♥»).
+3. **Utspill og plan:** var utspillet bra? Som spillefører: hvor mange sikre stikk
+   og tapere hadde du, og hva burde planen vært («Trumf ruter-taperen på blindemann
+   før du trekker trumf»)?
+4. **Spilleføringen stikk for stikk:** en tidslinje du kan spole frem og tilbake.
+   Kort som kostet stikk markeres, med det bedre kortet og en forklaring. Analysen
+   skiller mellom klare feil og kort som bare var dårlige med akkurat denne
+   fordelingen.
+5. **Hva nå?**
+   - **Spill samme spill på nytt:** prøv igjen med det du har lært (samme kort,
+     samme roboter).
+   - **Øv på temaet:** f.eks. 5 budøvelser om «høyning med 4-korts støtte».
+   - **Neste spill.**
+
+Alle spill lagres i en **spillhistorikk**, så du kan gå tilbake og se gjennomgangen
+igjen senere.
 
 ### 3.3 Spilleføringsoppgaver
 - Kuraterte oppgaver: «Du spiller 4♠. Vest spiller ut ♥K. Legg en plan.»
@@ -210,21 +240,28 @@ Budboksen er delt i to trykk (trinn → farge) så knappene blir store nok for t
 
 ```
 ┌───────────────────────────────┐
-│ Gjennomgang          4♠ S  +1 │
+│ Gjennomgang         4♠ av S  =│
+│ 10 stikk – 11 var mulig       │
 ├───────────────────────────────┤
-│ Budgivning                    │
+│ Viktigst fra dette spillet    │
+│  • Høyn til 3♠ med 4-korts    │
+│    støtte og 11 hp            │
+│  • Trumf tapere før du        │
+│    trekker trumf              │
+├───────────────────────────────┤
+│ Budrunden          [ Vis alt ]│
 │  ✓ 1♠   Riktig                │
 │  ! 2♠   Akseptabelt – 3♠ var  │
 │         bedre med 4-korts     │
 │         støtte og 11 hp.      │
 ├───────────────────────────────┤
-│ Spilleføring    10 av 11 mulige│
+│ Spilleføringen  [ Tidslinje ] │
 │  Stikk 3: ♦K kostet et stikk. │
 │  Bedre: trumf ruter-taperen   │
 │  på blindemann først.         │
-│  [ Vis stikket ]              │
 ├───────────────────────────────┤
-│ [ Spill neste ]  [ Øv på tema ]│
+│ [ Spill på nytt ] [ Neste ]   │
+│ [ Øv på temaet ]              │
 └───────────────────────────────┘
 ```
 
@@ -232,7 +269,8 @@ På PC vises bordet til venstre og forklaring/analyse som en fast kolonne til h�
 
 ### Prinsipper
 - **Én ting å se på om gangen:** bordet er i fokus, forklaringer kommer når du ber om dem.
-- **Lær mens du byr:** forklaringen vises *før* du forplikter deg – det er hele poenget.
+- **Lær mens du byr – eller test deg selv:** i øvelser vises forklaringen *før* du
+  forplikter deg. I «uten hjelp» spiller du som på Funbridge og lærer av gjennomgangen etterpå.
 - **Ærlig tilbakemelding:** riktig/akseptabelt/feil, alltid med en kort begrunnelse
   i vanlig norsk, ikke bare et fasitbud.
 - **Bevegelse bare når du gjør noe:** budkortet som løftes, kortet som spilles til
@@ -258,9 +296,13 @@ Hver fase gir noe du kan bruke med en gang.
 - Budboks med forklaring før du sender, robotmakker, fasit-gjennomgang.
 - Double dummy-tabell for «beste kontrakt».
 
-**Fase 2 – Spill hele spill**
+**Fase 2 – Spill hele spill med gjennomgang**
 - Spillmotor (følge farge, stikk, poengberegning).
-- DDS i WebAssembly, robotspill, kort-for-kort-analyse med tidslinje.
+- DDS i WebAssembly, robotspill.
+- Valg mellom «med hjelp» og «uten hjelp» under spillet.
+- Samlet gjennomgang av budrunden og spilleføringen i samme spill: oppsummering,
+  bud for bud, utspill og plan, tidslinje stikk for stikk.
+- «Spill samme spill på nytt» og spillhistorikk.
 
 **Fase 3 – Spilleføringsoppgaver og utspill**
 - Format for oppgaver + de første ~30 håndlagde oppgavene fordelt på teknikker.
