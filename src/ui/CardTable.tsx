@@ -149,12 +149,11 @@ export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPl
                 <button
                   key={`${c.suit}${c.rank}`}
                   className={`zc${isRed(c.suit) ? ' r' : ''}${hint.some((h) => sameCard(h, c)) ? ' hint' : ''}`}
-                  data-s={SUIT_SYMBOL[c.suit]}
                   onClick={() => { setFocus(null); onPlay(active, c); }}
                   aria-label={`Spill ${SUIT_SYMBOL[c.suit]}${rankLabel(c.rank)}`}
                 >
-                  <span>{rankLabel(c.rank)}</span>
-                  <em>{SUIT_SYMBOL[c.suit]}</em>
+                  <span className="zr">{rankLabel(c.rank)}</span>
+                  <span className="zs" aria-hidden="true">{SUIT_SYMBOL[c.suit]}</span>
                 </button>
               ))}
             </div>
