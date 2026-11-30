@@ -11,12 +11,13 @@ import { BidText } from './Bid';
 
 interface Props {
   onResult: (ok: boolean) => void;
+  zoom: boolean;
 }
 
 type Result = { chosen: Card; score: number; best: number; bestCards: Card[]; adviceScore: number; verdict: 'ok' | 'warn' | 'bad' };
 
 /** Du har utspillet mot motstandernes kontrakt. DDS viser hvor mange stikk hvert utspill gir motspillet. */
-export function LeadView({ onResult }: Props) {
+export function LeadView({ onResult, zoom }: Props) {
   const [ld, setLd] = useState<LeadDeal>(() => newLeadDeal());
   const [res, setRes] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
@@ -95,7 +96,7 @@ export function LeadView({ onResult }: Props) {
 
   return (
     <section className="view" id="v-play">
-      <CardTable p={p} collected={0} active={res || busy ? null : 'S'} legal={ld.deal.S} faceUp={['S']} onPlay={choose}>
+      <CardTable zoom={zoom} p={p} collected={0} active={res || busy ? null : 'S'} legal={ld.deal.S} faceUp={['S']} onPlay={choose}>
         <AuctionBox auction={ld.auction} animateFrom={999} baseDelay={0} evaluations={{}} onTap={(i) => setInfo(i)} />
         <div className="sheet" style={{ bottom: 'calc(var(--ch) + 40px)' }}>{sheet()}</div>
       </CardTable>

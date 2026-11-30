@@ -14,10 +14,11 @@ interface Props {
   onSolved: (id: string, clean: boolean) => void;
   onBack: () => void;
   onNext: (() => void) | null;
+  zoom: boolean;
 }
 
 /** En spilleføringsoppgave: motspillet spiller perfekt, og DDS sjekker hvert kort du spiller. */
-export function PuzzleView({ puzzle, onSolved, onBack, onNext }: Props) {
+export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom }: Props) {
   const start = (): PlayState => ({
     deal: parseDealPbn(puzzle.deal),
     trump: puzzleTrump(puzzle),
@@ -172,7 +173,7 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext }: Props) {
 
   return (
     <section className="view" id="v-play">
-      <CardTable p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hintCards} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined}>
+      <CardTable zoom={zoom} p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hintCards} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined}>
         <div className="sheet" style={{ bottom: 'calc(var(--ch) + 40px)' }}>{sheet()}</div>
       </CardTable>
       <div className="playbar">

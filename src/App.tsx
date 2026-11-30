@@ -36,7 +36,7 @@ export default function App() {
   const [anim, setAnim] = useState({ from: 0, base: 1300 });
   const [selected, setSelected] = useState<Call | null>(null);
   const [info, setInfo] = useState<Info>(null);
-  const [settings, setSettings] = usePersisted<Settings>('bt-settings', { help: true, showHp: true });
+  const [settings, setSettings] = usePersisted<Settings>('bt-settings', { help: true, showHp: true, zoom: true });
   const [progress, setProgress] = usePersisted<Progress>('bt-progress', {});
   const timer = useRef<number>();
   const [play, setPlay] = useState<PlayState | null>(null);
@@ -277,10 +277,11 @@ export default function App() {
               onSolved={(id, clean) => setPuzzleProgress((pp) => ({ ...pp, [id]: clean || pp[id] === 'clean' ? 'clean' : 'assisted' }))}
               onBack={() => setView('puzzles')}
               onNext={next ? () => openPuzzle(next) : null}
+              zoom={settings.zoom}
             />
           );
         })()}
-        {view === 'leads' && <LeadView onResult={(ok) => setLeadStats((s) => ({ n: s.n + 1, ok: s.ok + (ok ? 1 : 0) }))} />}
+        {view === 'leads' && <LeadView zoom={settings.zoom} onResult={(ok) => setLeadStats((s) => ({ n: s.n + 1, ok: s.ok + (ok ? 1 : 0) }))} />}
         {view === 'lessons' && <LessonList read={lessonsRead.ids} onOpen={openLesson} onPuzzles={() => setView('puzzles')} solved={PUZZLES.filter((p) => puzzleProgress[p.id] === 'clean').length} />}
         {view === 'lesson' && lesson && (() => {
           const i = LESSONS.findIndex((x) => x.id === lesson.id);
@@ -305,7 +306,7 @@ export default function App() {
         {view === 'play' && session && contract(session.auction) && (() => {
           const c = contract(session.auction)!;
           const initial: PlayState = { deal: session.deal, trump: c.call[1] as Strain, declarer: c.declarer, plays: [] };
-          return <PlayView key={playKey} initial={initial} help={settings.help} contractCall={c.call} onDone={finishPlay} />;
+          return <PlayView key={playKey} initial={initial} help={settings.help} contractCall={c.call} onDone={finishPlay} zoom={settings.zoom} />;
         })()}
         {view === 'review' && session && (
           <Review session={session} play={play} analysis={analysis} onNew={() => start(session.theme)} onReplay={() => begin(replay(session))} onPlay={startPlay} onShare={shareCurrent} shareMsg={shareMsg} />

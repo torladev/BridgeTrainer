@@ -10,10 +10,11 @@ interface Props {
   help: boolean;
   contractCall: string;
   onDone: (p: PlayState) => void;
+  zoom: boolean;
 }
 
 /** Spillebordet: du spiller både spilleførers og blindemanns kort, robotene spiller motspill. */
-export function PlayView({ initial, help, contractCall, onDone }: Props) {
+export function PlayView({ initial, help, contractCall, onDone, zoom }: Props) {
   const [p, setP] = useState<PlayState>(initial);
   const [collected, setCollected] = useState(0);
   const [hint, setHint] = useState<Card[]>([]);
@@ -72,7 +73,7 @@ export function PlayView({ initial, help, contractCall, onDone }: Props) {
 
   return (
     <section className="view" id="v-play">
-      <CardTable p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hint} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined} />
+      <CardTable zoom={zoom} p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hint} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined} />
       <div className="playbar">
         <div className="pinfo">
           <span className="pcontract"><BidText call={contractCall} /> {SEAT_NAME[declarer]}</span>

@@ -228,3 +228,17 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .ltip { background: light-dark(#f3ead2, #2a2716); border-left: 4px solid var(--brass); padding: 10px 12px; border-radius: 8px; }
 .linkish { color: inherit; text-decoration: underline; padding: 0; }
 .felt.tappable { cursor: pointer; }
+
+/* Forstørret farge: velg kortet med et nytt trykk */
+.zoom { position: absolute; inset: 0; z-index: 50; background: rgba(6, 20, 13, .55); display: grid; align-content: center; justify-items: center; gap: 12px; padding: 12px; cursor: default; }
+.zoomrow { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; }
+.zc { position: relative; width: clamp(54px, 15vw, 78px); height: clamp(78px, 21vw, 112px); border-radius: 9px; background: var(--card); color: #1c1f1d; border: 1px solid #cfc8b6; box-shadow: 0 8px 18px rgba(0,0,0,.45); padding: 6px 7px; text-align: left; font-weight: 700; line-height: 1; animation: zoomin .18s ease-out both; }
+.zc span { display: block; font-size: 24px; letter-spacing: -0.04em; }
+.zc em { font-style: normal; font-size: 20px; }
+.zc::after { content: attr(data-s); position: absolute; right: 7px; bottom: 5px; font-size: 34px; }
+.zc.r { color: var(--red); }
+.zc.hint { outline: 3px solid var(--brass); outline-offset: 2px; }
+.zc:active { transform: translateY(2px); }
+.zoomhint { margin: 0; color: #f3efe4; font-size: 14px; text-align: center; max-width: 34ch; }
+@keyframes zoomin { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .zc { animation: none; } }

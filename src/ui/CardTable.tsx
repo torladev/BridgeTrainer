@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { type Card, type Seat, SEAT_NAME, SUIT_SYMBOL, isRed, rankLabel } from '../engine/cards';
+import { type Card, type Seat, type Suit, SEAT_NAME, SUIT_NAME, SUIT_SYMBOL, isRed, rankLabel } from '../engine/cards';
 import { type PlayState, tricks } from '../play/game';
 import { sameCard } from '../play/pbn';
 
@@ -16,6 +16,8 @@ interface Props {
   onPlay: (seat: Seat, card: Card) => void;
   /** Trykk på bordet (brukes for å gå videre til neste stikk). */
   onTap?: () => void;
+  /** To trykk: først forstørres fargen, så velger du kortet. */
+  zoom?: boolean;
   children?: ReactNode;
 }
 
@@ -23,12 +25,19 @@ const SEATS: Seat[] = ['N', 'E', 'S', 'W'];
 const key = (s: Seat, c: Card) => `${s}${c.suit}${c.rank}`;
 
 /** Filtbordet med alle 52 kort. Kortene glir fra hånden til midten og samles inn av vinneren. */
-export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPlay, onTap, children }: Props) {
+export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPlay, onTap, zoom = false, children }: Props) {
   const felt = useRef<HTMLDivElement>(null);
   const els = useRef(new Map<string, HTMLDivElement>());
   const [size, setSize] = useState({ W: 0, H: 0 });
   const t = tricks(p);
   const isLegal = (s: Seat, c: Card) => active === s && legal.some((l) => sameCard(l, c));
+  const [focus, setFocus] = useState<Suit | null>(null);
+  useEffect(() => setFocus(null), [active, p.plays.length]);
+  const choose = (s: Seat, c: Card) => {
+    if (!zoom) return onPlay(s, c);
+    setFocus(c.suit);
+  };
+  const zoomCards = focus && active ? legal.filter((c) => c.suit === focus).sort((a, b) => b.rank - a.rank) : [];
 
   useEffect(() => {
     const ro = new ResizeObserver(() => setSize({ W: felt.current!.clientWidth, H: felt.current!.clientHeight }));
@@ -119,7 +128,7 @@ export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPl
                 ref={(e) => { if (e) els.current.set(key(s, c), e); }}
                 className={`cd ${face ? `fc${isRed(c.suit) ? ' r' : ''}` : 'bk'}${legalNow ? ' legal' : ''}${active === s && !legalNow && !played ? ' dim' : ''}${isHint ? ' hint' : ''}`}
                 data-s={face ? SUIT_SYMBOL[c.suit] : undefined}
-                onClick={legalNow ? () => onPlay(s, c) : undefined}
+                onClick={legalNow ? () => choose(s, c) : undefined}
                 role={legalNow ? 'button' : undefined}
                 aria-label={legalNow ? `Spill ${SUIT_SYMBOL[c.suit]}${rankLabel(c.rank)}` : undefined}
               >
@@ -131,6 +140,25 @@ export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPl
         <div className="seat" style={{ left: 12, top: 'calc(50% - 96px)' }}>{SEAT_NAME.W}</div>
         <div className="seat" style={{ right: 12, top: 'calc(50% - 96px)' }}>{SEAT_NAME.E}</div>
         {children}
+        {zoomCards.length > 0 && active && (
+          <div className="zoom" onClick={(e) => { e.stopPropagation(); setFocus(null); }}>
+            <div className="zoomrow" onClick={(e) => e.stopPropagation()}>
+              {zoomCards.map((c) => (
+                <button
+                  key={`${c.suit}${c.rank}`}
+                  className={`zc${isRed(c.suit) ? ' r' : ''}${hint.some((h) => sameCard(h, c)) ? ' hint' : ''}`}
+                  data-s={SUIT_SYMBOL[c.suit]}
+                  onClick={() => { setFocus(null); onPlay(active, c); }}
+                  aria-label={`Spill ${SUIT_SYMBOL[c.suit]}${rankLabel(c.rank)}`}
+                >
+                  <span>{rankLabel(c.rank)}</span>
+                  <em>{SUIT_SYMBOL[c.suit]}</em>
+                </button>
+              ))}
+            </div>
+            <p className="zoomhint">Trykk på kortet du vil spille fra {SEAT_NAME[active]} ({SUIT_NAME[focus!]}). Trykk utenfor for å velge en annen farge.</p>
+          </div>
+        )}
       </div>
     </div>
   );

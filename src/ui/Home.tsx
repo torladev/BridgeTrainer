@@ -3,6 +3,7 @@ import { THEMES, type ThemeId } from '../bidding/practice';
 export interface Settings {
   help: boolean;
   showHp: boolean;
+  zoom: boolean;
 }
 export type Progress = Partial<Record<ThemeId, { n: number; ok: number }>>;
 
@@ -83,6 +84,10 @@ export function Home({ progress, settings, onSettings, onStart, games, onHistory
         <label>
           <input type="checkbox" id="opt-hp" checked={settings.showHp} onChange={(e) => onSettings({ ...settings, showHp: e.target.checked })} />
           Vis hp for hånden min
+        </label>
+        <label>
+          <input type="checkbox" id="opt-zoom" checked={settings.zoom} onChange={(e) => onSettings({ ...settings, zoom: e.target.checked })} />
+          Forstørr fargen før jeg spiller et kort (to trykk)
         </label>
       </div>
       <p className="foot">Budsystem: 5-korts major, 1NT 15–17, sterk 2♣, Multi 2♦ – som i Funbridge-innstillingene dine.</p>
