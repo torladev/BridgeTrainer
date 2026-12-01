@@ -163,10 +163,10 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .cd.dim { filter: brightness(.72); }
 .cd.hint { outline: 3px solid var(--brass); outline-offset: 1px; }
 .playbar { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; }
-.pinfo { display: grid; font-size: 14px; color: var(--muted); }
+.pinfo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 14px; color: var(--muted); }
 .pcontract { font: 400 20px/1.1 'Young Serif', serif; color: var(--ink); white-space: nowrap; }
 .pstatus { margin: 0; font-weight: 700; font-size: 15px; }
-@media (max-width: 600px) { .playbar { grid-template-columns: auto minmax(0, 1fr); } .playbar .acts { grid-column: 1 / -1; } }
+@media (max-width: 600px) { .playbar { grid-template-columns: minmax(0, 1fr); gap: 6px; } .playbar .acts { grid-column: 1 / -1; } }
 
 /* Spilleføring i gjennomgangen */
 .tl { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
@@ -288,3 +288,17 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .lasttrick > span { padding: 4px 2px; }
 .lasttrick > span.win .mini { outline: 3px solid var(--brass); outline-offset: 1px; }
 .lasttrick > span.win small { color: var(--ink); }
+
+/* Stikktavle */
+.sb { display: grid; gap: 4px; }
+.sbrow { display: flex; gap: 6px; }
+.sbx { display: flex; align-items: center; gap: 6px; background: light-dark(#ece6d6, #24332b); border: 2px solid transparent; border-radius: 10px; padding: 3px 9px 3px 7px; }
+.sbx b { font: 400 28px/1 'Young Serif', serif; color: var(--ink); min-width: 1.1em; text-align: center; }
+.sbx small { font-size: 11px; line-height: 1.15; color: var(--muted); font-weight: 700; }
+.sbx.ok { border-color: var(--ok); }
+.sbx.ok b { color: var(--ok); }
+.sbx.bad { border-color: var(--bad); }
+.sbx.bad b { color: var(--bad); }
+.sbstate { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+.sbstate.ok { color: var(--ok); }
+.sbstate.bad { color: var(--bad); }

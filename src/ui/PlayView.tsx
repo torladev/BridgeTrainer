@@ -3,6 +3,7 @@ import { type Card, type Seat, SEAT_NAME } from '../engine/cards';
 import { type PlayState, dummyOf, isOver, legalCards, nsTricks, robotCard, toPlay, tricks } from '../play/game';
 import { bestCards } from '../play/analysis';
 import { CardTable } from './CardTable';
+import { Scoreboard } from './Scoreboard';
 import { TableInfo } from './TableInfo';
 import type { Auction } from '../engine/auction';
 import { BidText } from './Bid';
@@ -83,7 +84,7 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction }:
       <div className="playbar">
         <div className="pinfo">
           <span className="pcontract"><BidText call={contractCall} /> {SEAT_NAME[declarer]}</span>
-          <span>Dere {ns} · De {ew}</span>
+          <Scoreboard ns={ns} ew={ew} need={need} />
         </div>
         <p className="pstatus">{status}</p>
         <div className="acts">
