@@ -4,6 +4,7 @@ export interface Settings {
   help: boolean;
   showHp: boolean;
   zoom: boolean;
+  puzzleInstant: boolean;
 }
 export type Progress = Partial<Record<ThemeId, { n: number; ok: number }>>;
 
@@ -88,6 +89,10 @@ export function Home({ progress, settings, onSettings, onStart, games, onHistory
         <label>
           <input type="checkbox" id="opt-zoom" checked={settings.zoom} onChange={(e) => onSettings({ ...settings, zoom: e.target.checked })} />
           Forstørr fargen før jeg spiller et kort (to trykk)
+        </label>
+        <label>
+          <input type="checkbox" id="opt-instant" checked={settings.puzzleInstant} onChange={(e) => onSettings({ ...settings, puzzleInstant: e.target.checked })} />
+          Si fra med en gang når jeg spiller feil i spilleføringsoppgavene
         </label>
       </div>
       <p className="foot">Budsystem: 5-korts major, 1NT 15–17, sterk 2♣, Multi 2♦ – som i Funbridge-innstillingene dine.</p>

@@ -36,7 +36,7 @@ export default function App() {
   const [anim, setAnim] = useState({ from: 0, base: 1300 });
   const [selected, setSelected] = useState<Call | null>(null);
   const [info, setInfo] = useState<Info>(null);
-  const [settings, setSettings] = usePersisted<Settings>('bt-settings', { help: true, showHp: true, zoom: true });
+  const [settings, setSettings] = usePersisted<Settings>('bt-settings', { help: true, showHp: true, zoom: true, puzzleInstant: true });
   const [progress, setProgress] = usePersisted<Progress>('bt-progress', {});
   const timer = useRef<number>();
   const [play, setPlay] = useState<PlayState | null>(null);
@@ -286,6 +286,7 @@ export default function App() {
               onBack={() => setView('puzzles')}
               onNext={next ? () => openPuzzle(next) : null}
               zoom={settings.zoom}
+              instant={settings.puzzleInstant}
             />
           );
         })()}
