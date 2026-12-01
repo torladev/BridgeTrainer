@@ -28,8 +28,8 @@ Kort sagt: **5-korts major, 1♦ lover 4 kort, 1NT 15–17, sterk 2♣, Multi 2�
 (honnørpoeng + lengdepoeng).
 
 **Tolkning i appen:** både Multi 2♦ og svak 2♥/2♠ viser 6-korts major med 5–10 hp.
-Appen åpner **2♥/2♠ med god farge** (f.eks. to av de tre høyeste honnørene) og **2♦ Multi
-når fargen er svakere**.
+Appen åpner **2♥/2♠ med god farge** (to av de tre høyeste honnørene, eller tre av de fem høyeste:
+E K D Kn 10 – f.eks. E Kn 10 x x x) og **2♦ Multi når fargen er svakere**.
 
 ---
 

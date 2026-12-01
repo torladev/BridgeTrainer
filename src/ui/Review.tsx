@@ -216,13 +216,21 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                         <> Men ved bordet ser ingen alle kortene. <BidText call={c.call} /> gir {contractScore(trump, level, need)} poeng når den står, og med {hp} hp sammen er det riktig å melde utgang – den beites bare med perfekt motspill.</>
                       )}
                       {dd < need && !(isGame && hp >= 25) && <> Kontrakten var litt for høy for disse kortene.</>}
-                      {dd >= need && bb.call[0] >= '6' && level < 6 && (
-                        <> Dere hadde nok til slem: {hp} hp sammen (33 er en vanlig grense for lilleslem). Her var det mye å hente – {bb.score - ours} poeng.</>
-                      )}
-                      {dd >= need && !(bb.call[0] >= '6' && level < 6) && !isGame && bb.score >= 300 && (
-                        <> Dere hadde nok til utgang: {hp} hp sammen. Delkontrakt gir mye mindre enn utgang.</>
-                      )}
-                      {dd >= need && !(bb.call[0] >= '6' && level < 6) && !(!isGame && bb.score >= 300) && <> Begge står – forskjellen er bare poengene.</>}
+                      {(() => {
+                        if (dd < need) return null;
+                        const gain = bb.score - ours;
+                        if (bb.call[0] >= '6' && level < 6) {
+                          if (hp >= 33) return <> Dere hadde nok til slem: {hp} hp sammen (33 er en vanlig grense for lilleslem). Her var det mye å hente – {gain} poeng.</>;
+                          if (hp >= 30) return <> Slem var mulig med {hp} hp fordi dere hadde god tilpass og fordeling. Det er vanskelig å melde, men verdt å undersøke når dere har en felles farge og en kort farge.</>;
+                          return <> Slemmen står bare takket være en gunstig fordeling (tilpass og korte farger). Med {hp} hp sammen er utgang det normale, så dere havnet riktig.</>;
+                        }
+                        if (!isGame && bb.score >= 300) {
+                          if (hp >= 25) return <> Dere hadde nok til utgang: {hp} hp sammen. Delkontrakt gir mye mindre enn utgang.</>;
+                          if (hp >= 22) return <> Utgang sto takket være tilpass og fordeling. Med {hp} hp er det en vurdering om dere skal melde den.</>;
+                          return <> Utgangen står bare takket være en gunstig fordeling. Med {hp} hp sammen er delkontrakt det normale.</>;
+                        }
+                        return <> Begge står – forskjellen er bare poengene.</>;
+                      })()}
                     </li>
                   );
                 })()}
