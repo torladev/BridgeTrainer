@@ -12,7 +12,7 @@ Kort sagt: **5-korts major, 1♦ lover 4 kort, 1NT 15–17, sterk 2♣, Multi 2�
 
 | Bud | Betydning |
 |---|---|
-| 1♣ | 11+ hp, ingen 5-korts major. Kan være kort: åpnes med 3-3 i minor og med 3♦ + 2♣ (f.eks. 4-4-3-2 med to kløver). |
+| 1♣ | 11+ hp, ingen 5-korts major. Vanligvis minst 3 kløver. Åpnes med 3-3 i minor, og med 4-4-3-2 (3♦ + 2♣) kan den ha bare 2 kløver. |
 | 1♦ | 11+ hp, **minst 4 ruter**, ingen 5-korts major. Med lik lengde i minor åpnes 1♦ (unntatt 3-3 → 1♣). |
 | 1♥ / 1♠ | 11+ hp, **minst 5 kort** i fargen. |
 | 1NT | **15–17 hp**, balansert. Kan inneholde 5-korts major. |
@@ -24,8 +24,10 @@ Kort sagt: **5-korts major, 1♦ lover 4 kort, 1NT 15–17, sterk 2♣, Multi 2�
 | 3NT | **Gambling:** solid 7-korts minor uten ess eller konge ved siden. |
 | 4♣ / 4♦ | Ikke Namyats (naturlige sperrebud). |
 
-**Krav for å åpne på 1-trinnet:** minst 11 hp. Med 11 hp kreves minst 14 poeng totalt
-(honnørpoeng + lengdepoeng).
+**Krav for å åpne på 1-trinnet:** minst 11 hp. Med 11 hp kreves minst 14 poeng totalt.
+Funbridge sier ikke nøyaktig hvordan «poeng» telles, så appen åpner med 11 hp når
+hp + lengdepoeng er minst 14, **eller** etter regelen om 20 (hp + antall kort i de to lengste
+fargene er minst 20). Eksempel: 11 hp med 5-4-3-1 åpnes (11 + 5 + 4 = 20).
 
 **Tolkning i appen:** både Multi 2♦ og svak 2♥/2♠ viser 6-korts major med 5–10 hp.
 Appen åpner **2♥/2♠ med god farge** (to av de tre høyeste honnørene, eller tre av de fem høyeste:

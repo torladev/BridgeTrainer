@@ -59,8 +59,14 @@ const MAJORS: Suit[] = ['S', 'H'];
 const ORDER: Suit[] = ['C', 'D', 'H', 'S'];
 const higher = (a: Suit, b: Suit) => ORDER.indexOf(a) > ORDER.indexOf(b);
 
-/** Minst 11 hp. Med 11 hp kreves minst 14 poeng (hp + lengdepoeng). */
-export const openable = (h: HandInfo) => h.hp >= 12 || (h.hp === 11 && h.hp + h.lp >= 14);
+/** Regelen om 20: hp + antall kort i de to lengste fargene. */
+export const ruleOf20 = (h: HandInfo) => {
+  const [a, b] = Object.values(h.len).sort((x, y) => y - x);
+  return h.hp + a + b;
+};
+
+/** Minst 11 hp. Med 11 hp kreves minst 14 poeng (hp + lengdepoeng) eller regelen om 20. */
+export const openable = (h: HandInfo) => h.hp >= 12 || (h.hp === 11 && (h.hp + h.lp >= 14 || ruleOf20(h) >= 20));
 
 /** Valg av minoråpning etter systemet: lengste minor; lik lengde gir 1♦, unntatt 3-3 og 3♦/2♣ som gir 1♣. */
 export function minorOpening(h: HandInfo): 'C' | 'D' {
@@ -99,9 +105,9 @@ const OPENINGS: Rule[] = [
   r('1D', '11–21 hp, minst 4 ruter, ingen 5-korts major', { hp: [11, 21], len: { D: 4 } },
     (h) => openable(h) && minorOpening(h) === 'D',
     'Med lik lengde i minor åpner du 1♦, unntatt med 3-3 (da 1♣).'),
-  r('1C', '11–21 hp, ingen 5-korts major, kan ha bare 2–3 kløver', { hp: [11, 21] },
+  r('1C', '11–21 hp, ingen 5-korts major, vanligvis minst 3 kløver', { hp: [11, 21] },
     (h) => openable(h) && minorOpening(h) === 'C',
-    'Åpnes med lengste minor, og med 3-3 eller 3♦ + 2♣.'),
+    'Åpnes med lengste minor. Med 3-3 i minor åpner du også 1♣, og med 4-4-3-2 (3♦ og 2♣) kan 1♣ ha bare 2 kløver.'),
   r('2H', 'Svak: 5–10 hp og 6 gode hjerter', { hp: [5, 10], len: { H: 6 } },
     (h) => h.len.H === 6 && between(h, 5, 10) && goodSuit(h, 'H') && h.len.S < 4),
   r('2S', 'Svak: 5–10 hp og 6 gode spar', { hp: [5, 10], len: { S: 6 } },
