@@ -72,6 +72,8 @@ export interface HandInfo {
   balanced: boolean;
   /** Antall av E, K, D i fargen. */
   top: Record<Suit, number>;
+  /** Antall av E, K, D, Kn, 10 i fargen. */
+  top5: Record<Suit, number>;
   aces: Suit[];
   kings: Suit[];
   longest: Suit;
@@ -80,6 +82,7 @@ export interface HandInfo {
 export function handInfo(h: Hand): HandInfo {
   const len = { C: 0, D: 0, H: 0, S: 0 } as Record<Suit, number>;
   const top = { C: 0, D: 0, H: 0, S: 0 } as Record<Suit, number>;
+  const top5 = { C: 0, D: 0, H: 0, S: 0 } as Record<Suit, number>;
   let hp = 0;
   const aces: Suit[] = [];
   const kings: Suit[] = [];
@@ -87,6 +90,7 @@ export function handInfo(h: Hand): HandInfo {
     len[c.suit]++;
     if (c.rank > 10) hp += c.rank - 10;
     if (c.rank >= 12) top[c.suit]++;
+    if (c.rank >= 10) top5[c.suit]++;
     if (c.rank === 14) aces.push(c.suit);
     if (c.rank === 13) kings.push(c.suit);
   }
@@ -95,8 +99,8 @@ export function handInfo(h: Hand): HandInfo {
   const lp = SUITS_DESC.reduce((sum, s) => sum + Math.max(0, len[s] - 4), 0);
   // Lengste farge; ved lik lengde velges den høyeste.
   const longest = SUITS_DESC.reduce((best, s) => (len[s] > len[best] ? s : best), 'S' as Suit);
-  return { hp, len, lp, balanced, top, aces, kings, longest };
+  return { hp, len, lp, balanced, top, top5, aces, kings, longest };
 }
 
-/** «God farge»: minst to av de tre høyeste honnørene. */
-export const goodSuit = (h: HandInfo, s: Suit) => h.top[s] >= 2;
+/** «God farge»: to av de tre høyeste honnørene, eller tre av de fem høyeste (E K D Kn 10). */
+export const goodSuit = (h: HandInfo, s: Suit) => h.top[s] >= 2 || h.top5[s] >= 3;

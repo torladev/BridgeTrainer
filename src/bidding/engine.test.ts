@@ -35,6 +35,7 @@ describe('åpningsbud', () => {
     ['AK5.AQ4.KQ6.QT93', '2N'], // 20 balansert
     ['Q85.J94.K762.Q93', 'P'], // 8 hp
     ['8.KQT9843.762.93', '3H'], // sperre
+    ['AJT874..JT2.A832', '2S'], // svak 2: tre av de fem høyeste er «god farge»
   ])('%s → %s', (h, call) => expect(open(h)).toBe(call));
 });
 
