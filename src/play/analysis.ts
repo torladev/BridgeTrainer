@@ -125,7 +125,22 @@ export interface PlayNote {
   before: number;
   after: number;
   best: Card[];
+  /** Sammenligning over tilfeldige fordelinger av motspillernes kort (det spillefører ikke ser). */
+  mc?: SampleResult;
 }
+
+export interface SampleResult {
+  n: number;
+  /** Fordelinger der kortet ditt ga færre / like mange / flere stikk enn det beste kortet. */
+  worse: number;
+  same: number;
+  better: number;
+  avgYours: number;
+  avgBest: number;
+}
+
+/** Kortet var rimelig: like godt eller bedre i snitt over fordelingene spillefører ikke kan se. */
+export const unlucky = (n: PlayNote) => !!n.mc && n.mc.avgYours >= n.mc.avgBest - 0.15;
 
 export interface PlayAnalysis {
   start: number; // stikk NS kunne ta med beste spill fra start
@@ -185,6 +200,62 @@ export async function cardScores(p: PlayState): Promise<{ card: Card; score: num
   return expand(ft);
 }
 
+/** Enkel seedbar tilfeldighet, så analysen gir samme svar hver gang. */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Sammenligner kortet du spilte med det beste kortet over tilfeldige fordelinger av Øst/Vests ukjente kort.
+ *  Bruker det spillefører vet: kortene som er spilt, og hvem som har vist renons i en farge. */
+export async function compareOverLayouts(p: PlayState, index: number, yours: Card, best: Card, samples = 20): Promise<SampleResult> {
+  const sub: PlayState = { ...p, plays: p.plays.slice(0, index) };
+  const seat = p.plays[index].seat;
+  const unseen = [...handOf(sub, 'E'), ...handOf(sub, 'W')];
+  const eCount = handOf(sub, 'E').length;
+  // Renons vist tidligere i spillet
+  const voids: Record<'E' | 'W', Set<Suit>> = { E: new Set(), W: new Set() };
+  for (const t of tricks(sub).completed.concat(tricks(sub).current.length ? [{ cards: tricks(sub).current, winner: 'N' as Seat }] : [])) {
+    const led = t.cards[0].card.suit;
+    for (const x of t.cards) if ((x.seat === 'E' || x.seat === 'W') && x.card.suit !== led) voids[x.seat].add(led);
+  }
+  const playedBy = (s: Seat) => sub.plays.filter((x) => x.seat === s).map((x) => x.card);
+  const rnd = seeded(index * 7919 + 17);
+  const res: SampleResult = { n: 0, worse: 0, same: 0, better: 0, avgYours: 0, avgBest: 0 };
+  for (let k = 0; k < samples; k++) {
+    let e: Card[] = [];
+    let w: Card[] = [];
+    for (let tries = 0; tries < 200; tries++) {
+      const pool = [...unseen];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      e = pool.slice(0, eCount);
+      w = pool.slice(eCount);
+      if (!e.some((c) => voids.E.has(c.suit)) && !w.some((c) => voids.W.has(c.suit))) break;
+    }
+    const deal = { ...p.deal, E: [...playedBy('E'), ...e], W: [...playedBy('W'), ...w] };
+    const a = await ddTotal({ ...sub, deal, plays: [...sub.plays, { seat, card: yours }] });
+    const b = await ddTotal({ ...sub, deal, plays: [...sub.plays, { seat, card: best }] });
+    res.n++;
+    res.avgYours += a;
+    res.avgBest += b;
+    if (a < b) res.worse++;
+    else if (a > b) res.better++;
+    else res.same++;
+  }
+  res.avgYours /= res.n;
+  res.avgBest /= res.n;
+  return res;
+}
+
 export async function analyse(p: PlayState): Promise<PlayAnalysis> {
   const leader = openingLeader(p);
   const start = ddsPosition(p.deal, p.trump, leader, [], leader);
@@ -202,7 +273,9 @@ export async function analyse(p: PlayState): Promise<PlayAnalysis> {
         const sub: PlayState = { ...p, plays: p.plays.slice(0, i) };
         best = await bestCards(sub);
       }
-      notes.push({ index: i, seat, card, before, after, best });
+      const note: PlayNote = { index: i, seat, card, before, after, best };
+      if (ns && best.length) note.mc = await compareOverLayouts(p, i, card, best[best.length - 1]);
+      notes.push(note);
     }
   }
   return { start: trace[0], after: trace.slice(1), notes };
@@ -234,6 +307,11 @@ export function explainNote(p: PlayState, n: PlayNote, notes: PlayNote[] = []): 
   } else if (t.current.length === 1 && n.card.rank > n.best[0]?.rank && n.card.suit === n.best[0]?.suit) {
     tip = ' Annenhånd lavt: spar de høye kortene.';
   }
+  if (unlucky(n) && n.mc) {
+    const ok = n.mc.same + n.mc.better;
+    return `Rimelig spill – uflaks med fordelingen. ${cardText(n.card)} kostet et stikk akkurat her, fordi analysen ser alle kortene (${best} var bedre med denne fordelingen). ` +
+      `Men i ${ok} av ${n.mc.n} tilfeldige fordelinger av motspillernes kort ga ${cardText(n.card)} like mange eller flere stikk, så det var et fornuftig valg.`;
+  }
   const back = recoveredBy(n, notes);
   const full = tricks({ ...p, plays: p.plays.slice(0, Math.floor(n.index / 4) * 4 + 4) }).completed;
   const trickWon = full.length > Math.floor(n.index / 4) && ['N', 'S'].includes(full[Math.floor(n.index / 4)].winner);
@@ -241,5 +319,6 @@ export function explainNote(p: PlayState, n: PlayNote, notes: PlayNote[] = []): 
   const cost = lost === 1 ? 'et stikk' : `${lost} stikk`;
   if (back)
     return `${wonText}${cardText(n.card)} ville kostet ${cost} senere mot beste motspill. Motspillet gjorde selv en feil i stikk ${Math.floor(back.index / 4) + 1} og ga det tilbake. Tryggere: ${best}.${tip}`;
-  return `${wonText}${cardText(n.card)} kostet ${cost} ${trickWon ? 'senere i spillet' : ''}. Bedre: ${best}.${tip}`.replace(' .', '.');
+  const mcText = n.mc && n.mc.worse > 0 ? ` I ${n.mc.worse} av ${n.mc.n} tilfeldige fordelinger av motspillernes kort var ${best.split(' eller ')[0]} bedre, så det var en reell feil.` : '';
+  return `${wonText}${cardText(n.card)} kostet ${cost} ${trickWon ? 'senere i spillet' : ''}. Bedre: ${best}.${tip}${mcText}`.replace(' .', '.');
 }

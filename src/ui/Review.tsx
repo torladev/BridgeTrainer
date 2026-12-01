@@ -4,7 +4,7 @@ import { contract, seatAt, strain as strainOf, level as levelOf } from '../engin
 import { explainCall } from '../bidding/engine';
 import type { Session } from '../bidding/practice';
 import { type PlayState, nsTricks, trickWinner, tricks as tricksOf } from '../play/game';
-import { type BestContract, type Line, type PlayAnalysis, type PlayNote, bestContract, bestLine, cardText, contractScore, explainNote, planSummary, recoveredBy } from '../play/analysis';
+import { type BestContract, type Line, type PlayAnalysis, type PlayNote, bestContract, bestLine, cardText, contractScore, explainNote, planSummary, recoveredBy, unlucky } from '../play/analysis';
 import { BidText } from './Bid';
 
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Feil' } as const;
@@ -117,6 +117,7 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
   const trump = c ? (strainOf(c.call) as Strain) : 'N';
   const made = play ? nsTricks(play) : 0;
   const nsNotes = analysis?.notes.filter((n) => n.seat === 'N' || n.seat === 'S') ?? [];
+  const realErrors = nsNotes.filter((n) => !unlucky(n));
 
   const center = () => {
     if (tab === 'spill' && play && tricks[sel])
@@ -179,7 +180,7 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                       {made >= level + 6 ? `kontrakten står${made > level + 6 ? ` med ${made - level - 6} overstikk` : ''}` : `${level + 6 - made} bet`}.
                     </b>{' '}
                     {analysis
-                      ? made >= analysis.start && nsNotes.length
+                      ? made >= analysis.start && realErrors.length
                         ? `Det er like mange som er mulig med beste spill fra alle (${analysis.start}). Du gjorde noen feil, men motspillet ga dem tilbake.`
                         : made > analysis.start
                           ? `Med beste motspill hadde dere fått ${analysis.start} – motspillet hjalp dere.`
@@ -188,7 +189,7 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                   </li>
                 )}
                 {c && (play || evs.length > 0) && <li><b>Planen:</b> {planSummary(deal, trump, c.declarer, level)}</li>}
-                {nsNotes.slice(0, 3).map((n) => (
+                {[...realErrors, ...nsNotes.filter(unlucky)].slice(0, 3).map((n) => (
                   <li key={n.index}><b>Stikk {Math.floor(n.index / 4) + 1}:</b> {explainNote(play!, n, analysis?.notes)}</li>
                 ))}
                 {misses.map((m) => (
@@ -263,14 +264,14 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
             })}
           {tab === 'spill' && play && (
             <>
-              <p className="why" style={{ marginTop: 0 }}>Analysen regner med at alle spiller perfekt. Rødt: kortet kostet et stikk. Rød kant: det ville kostet, men motspillet ga stikket tilbake. Gult: motspillet ga dere et stikk.</p>
+              <p className="why" style={{ marginTop: 0 }}>Analysen regner med at alle spiller perfekt. Rødt: kortet kostet et stikk. Rød kant: det ville kostet, men motspillet ga stikket tilbake. Grått: rimelig spill, men uflaks med fordelingen. Gult: motspillet ga dere et stikk.</p>
               <div className="tl">
                 {tricks.map((tr, i) => {
                   const notes = costIdx(i);
                   const mine = notes.filter((n) => n.seat === 'N' || n.seat === 'S');
                   const all = analysis?.notes ?? [];
                   const cls = mine.length
-                    ? mine.every((n) => recoveredBy(n, all)) ? 'cost recovered' : 'cost'
+                    ? mine.every(unlucky) ? 'unlucky' : mine.every((n) => recoveredBy(n, all) || unlucky(n)) ? 'cost recovered' : 'cost'
                     : notes.length ? 'gift' : tr.winner === 'N' || tr.winner === 'S' ? 'ns' : '';
                   return (
                     <button key={i} className={cls} aria-pressed={i === sel} onClick={() => setSel(i)} aria-label={`Stikk ${i + 1}`}>{i + 1}</button>
