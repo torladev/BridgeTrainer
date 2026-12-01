@@ -3,6 +3,8 @@ import { type Card, type Seat, SEAT_NAME } from '../engine/cards';
 import { type PlayState, dummyOf, isOver, legalCards, nsTricks, robotCard, toPlay, tricks } from '../play/game';
 import { bestCards } from '../play/analysis';
 import { CardTable } from './CardTable';
+import { TableInfo } from './TableInfo';
+import type { Auction } from '../engine/auction';
 import { BidText } from './Bid';
 
 interface Props {
@@ -11,14 +13,16 @@ interface Props {
   contractCall: string;
   onDone: (p: PlayState) => void;
   zoom: boolean;
+  auction?: Auction;
 }
 
 /** Spillebordet: du spiller både spilleførers og blindemanns kort, robotene spiller motspill. */
-export function PlayView({ initial, help, contractCall, onDone, zoom }: Props) {
+export function PlayView({ initial, help, contractCall, onDone, zoom, auction }: Props) {
   const [p, setP] = useState<PlayState>(initial);
   const [collected, setCollected] = useState(0);
   const [hint, setHint] = useState<Card[]>([]);
   const [auto, setAuto] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
   const t = tricks(p);
   const completed = t.completed.length;
   const waiting = completed > collected; // stikket vises før det samles inn
@@ -73,7 +77,9 @@ export function PlayView({ initial, help, contractCall, onDone, zoom }: Props) {
 
   return (
     <section className="view" id="v-play">
-      <CardTable zoom={zoom} p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hint} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined} />
+      <CardTable zoom={zoom} p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hint} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined}>
+        {showInfo && <div className="sheet" style={{ bottom: 'calc(var(--ch) + 40px)' }}><TableInfo auction={auction} p={p} onClose={() => setShowInfo(false)} /></div>}
+      </CardTable>
       <div className="playbar">
         <div className="pinfo">
           <span className="pcontract"><BidText call={contractCall} /> {SEAT_NAME[declarer]}</span>
@@ -83,7 +89,9 @@ export function PlayView({ initial, help, contractCall, onDone, zoom }: Props) {
         <div className="acts">
           {over && !waiting ? (
             <button className="btn brass" onClick={() => onDone(p)}>Se gjennomgang</button>
-          ) : auto ? (
+          ) : null}
+          <button className="btn ghost" onClick={() => setShowInfo((v) => !v)}>{showInfo ? 'Skjul bud og stikk' : 'Bud og stikk'}</button>
+          {over && !waiting ? null : auto ? (
             <>
               <button className="btn brass" disabled={!waiting} onClick={nextTrick}>Neste stikk</button>
               <button className="btn ghost" onClick={() => { setAuto(false); nextTrick(); }}>Spill selv</button>

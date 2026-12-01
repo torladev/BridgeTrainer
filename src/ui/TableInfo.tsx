@@ -1,0 +1,47 @@
+import { type Seat, SEAT_NAME, SEAT_SHORT, SUIT_SYMBOL, isRed, rankLabel } from '../engine/cards';
+import { type Auction, seatAt } from '../engine/auction';
+import { type PlayState, tricks } from '../play/game';
+import { BidText } from './Bid';
+
+const COLS: Seat[] = ['W', 'N', 'E', 'S'];
+
+/** Budrunden og siste stikk, vist når du trykker «Bud og stikk» under spillet. */
+export function TableInfo({ auction, p, onClose }: { auction?: Auction; p: PlayState; onClose: () => void }) {
+  const done = tricks(p).completed;
+  const last = done[done.length - 1];
+  return (
+    <div className="lift info" onClick={(e) => e.stopPropagation()}>
+      <div className="infobody">
+        {auction && (
+          <>
+            <p className="mean">Budrunden</p>
+            <div className="minigrid">
+              {COLS.map((s) => <span key={s} className="h">{SEAT_SHORT[s]}</span>)}
+              {Array.from({ length: COLS.indexOf(auction.dealer) }, (_, i) => <span key={`e${i}`} />)}
+              {auction.calls.map((c, i) => (
+                <span key={i} className={seatAt(auction, i) === 'S' ? 'you' : ''}><BidText call={c} /></span>
+              ))}
+            </div>
+          </>
+        )}
+        <p className="mean" style={{ marginTop: auction ? 10 : 0 }}>{last ? `Siste stikk (stikk ${done.length})` : 'Siste stikk'}</p>
+        {last ? (
+          <>
+            <div className="lasttrick">
+              {last.cards.map((x) => (
+                <span key={x.seat} className={x.seat === last.winner ? 'win' : ''}>
+                  <small>{SEAT_SHORT[x.seat]}</small>
+                  <b className={isRed(x.card.suit) ? 'red' : ''}>{SUIT_SYMBOL[x.card.suit]}{rankLabel(x.card.rank)}</b>
+                </span>
+              ))}
+            </div>
+            <p className="why" style={{ margin: '6px 0 0' }}>{SEAT_NAME[last.cards[0].seat]} spilte ut, {SEAT_NAME[last.winner]} vant.</p>
+          </>
+        ) : (
+          <p className="why" style={{ margin: 0 }}>Ingen stikk er ferdigspilt ennå.</p>
+        )}
+        <div className="acts" style={{ marginTop: 10 }}><button className="btn ghost" onClick={onClose}>Lukk</button></div>
+      </div>
+    </div>
+  );
+}

@@ -34,7 +34,8 @@ export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPl
   const [focus, setFocus] = useState<Suit | null>(null);
   useEffect(() => setFocus(null), [active, p.plays.length]);
   const choose = (s: Seat, c: Card) => {
-    if (!zoom) return onPlay(s, c);
+    // Bare ett kort du kan spille i fargen: spill det med en gang, uten forstørring
+    if (!zoom || legal.filter((l) => l.suit === c.suit).length === 1) return onPlay(s, c);
     setFocus(c.suit);
   };
   const zoomCards = focus && active ? legal.filter((c) => c.suit === focus).sort((a, b) => b.rank - a.rank) : [];
@@ -49,12 +50,14 @@ export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPl
     const { W, H } = size;
     if (!W) return;
     // Kortstørrelse etter både bredde og høyde: to hender og stikket i midten må få plass
-    const base = W < 520 ? 42 : 56;
+    // Kortbredde etter bordbredden: på mobil i stående ca. 55 px (før 42)
+    const base = Math.min(66, Math.max(42, Math.round(W / 6.4)));
     const ch = Math.max(36, Math.min(Math.round(base * 1.45), Math.floor((H - 24) / 4.4)));
     const cw = Math.round(ch / 1.45);
     const bw = Math.round(cw * 0.72);
     const bh = Math.round(bw * 1.45);
     felt.current!.style.setProperty('--ch', `${ch}px`);
+    felt.current!.style.setProperty('--cw', `${cw}px`);
     felt.current!.style.setProperty('--bh', `${faceUp.includes('N') ? ch : bh}px`);
     const cx = W / 2;
     const cy = H * 0.5;
