@@ -5,6 +5,7 @@ import { bestCards, cardText, ddTotal } from '../play/analysis';
 import { parseDealPbn } from '../play/pbnExport';
 import { type Puzzle, puzzleTrump } from '../content/puzzles';
 import { CardTable } from './CardTable';
+import { TableInfo } from './TableInfo';
 import { BidText } from './Bid';
 
 type Phase = 'intro' | 'play' | 'checking' | 'failed' | 'solved';
@@ -33,6 +34,7 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom }: Props) {
   const [showSolution, setShowSolution] = useState(false);
   const [assisted, setAssisted] = useState(false);
   const [auto, setAuto] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
   const [lastGood, setLastGood] = useState<PlayState | null>(null);
 
   const need = Number(puzzle.contract[0]) + 6;
@@ -174,7 +176,7 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom }: Props) {
   return (
     <section className="view" id="v-play">
       <CardTable zoom={zoom} p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hintCards} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined}>
-        <div className="sheet" style={{ bottom: 'calc(var(--ch) + 40px)' }}>{sheet()}</div>
+        <div className="sheet" style={{ bottom: 'calc(var(--ch) + 40px)' }}>{showInfo && phase === 'play' ? <TableInfo p={p} onClose={() => setShowInfo(false)} /> : sheet()}</div>
       </CardTable>
       <div className="playbar">
         <div className="pinfo">
@@ -186,6 +188,7 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom }: Props) {
         </p>
         <div className="acts">
           <button className="btn ghost" disabled={phase !== 'play'} onClick={() => setShowHint(true)}>Hint</button>
+          <button className="btn ghost" disabled={phase !== 'play'} onClick={() => setShowInfo((v) => !v)}>Siste stikk</button>
           <button className="btn ghost" disabled={phase !== 'play'} onClick={() => { setShowSolution(true); setAssisted(true); }}>Løsning</button>
           {auto ? (
             <>

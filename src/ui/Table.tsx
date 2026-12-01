@@ -21,12 +21,13 @@ export function Table({ deal, dealKey, showHp, children }: Props) {
     const W = el.clientWidth;
     const H = el.clientHeight;
     // Kortstørrelse etter både bredde og høyde (liggende mobil har lite høyde)
-    const base = W < 520 ? 44 : 58;
+    const base = Math.min(66, Math.max(44, Math.round(W / 6.4)));
     const ch = Math.max(40, Math.min(Math.round(base * 1.45), Math.floor((H - 30) / 4.4)));
     const cw = Math.round(ch / 1.45);
     const bw = Math.round(cw * 0.72);
     const bh = Math.round(bw * 1.45);
     el.style.setProperty('--ch', `${ch}px`);
+    el.style.setProperty('--cw', `${cw}px`);
     el.style.setProperty('--bh', `${bh}px`);
     return { W, H, cw, ch, bw, bh };
   };

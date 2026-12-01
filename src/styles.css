@@ -42,11 +42,11 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .cd { position: absolute; left: 0; top: 0; border-radius: 6px; box-shadow: 0 2px 5px rgba(0,0,0,.4); transition: transform .55s cubic-bezier(.2,.8,.25,1), opacity .3s; will-change: transform; }
 .noanim .cd { transition: none; }
 .bk { background: var(--back) center / 100% 100%; border: 1.5px solid #f3efe4; }
-.fc { background: var(--card); color: #1c1f1d; padding: 3px 4px; font-weight: 700; line-height: 1; border: 1px solid #cfc8b6; }
-.fc span { display: block; font-size: 16px; letter-spacing: -0.04em; }
-.fc em { font-style: normal; font-size: 14px; }
+.fc { background: var(--card); color: #1c1f1d; padding: calc(var(--cw, 44px) * .07) calc(var(--cw, 44px) * .09); font-weight: 700; line-height: 1; border: 1px solid #cfc8b6; }
+.fc span { display: block; font-size: calc(var(--cw, 44px) * .38); letter-spacing: -0.04em; }
+.fc em { font-style: normal; font-size: calc(var(--cw, 44px) * .32); }
 .fc.r { color: var(--red); }
-.fc::after { content: attr(data-s); position: absolute; right: 5px; bottom: 3px; font-size: 24px; }
+.fc::after { content: attr(data-s); position: absolute; right: calc(var(--cw, 44px) * .1); bottom: calc(var(--cw, 44px) * .06); font-size: calc(var(--cw, 44px) * .55); }
 .seat { position: absolute; font-size: 13px; font-weight: 700; color: #cfe0d6; white-space: nowrap; }
 .seat .hp { background: var(--brass); color: #1c1f1d; border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
 
@@ -269,3 +269,14 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
   .mb { padding: 4px 0; font-size: 14px; }
   .zc { width: clamp(46px, 9vh, 64px); height: clamp(66px, 13vh, 92px); }
 }
+
+/* «Bud og stikk» under spillet */
+.lift.info { grid-template-columns: 1fr; }
+.minigrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px 6px; text-align: center; font: 400 15px/1.4 'Young Serif', serif; }
+.minigrid .h { font: 700 12px 'Atkinson Hyperlegible', sans-serif; color: var(--muted); }
+.minigrid .you { text-decoration: underline; text-decoration-color: var(--brass); text-underline-offset: 3px; }
+.lasttrick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.lasttrick span { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 8px; background: light-dark(#efe9da, #24332b); }
+.lasttrick span.win { outline: 2px solid var(--brass); }
+.lasttrick small { font-size: 12px; color: var(--muted); font-weight: 700; }
+.lasttrick b { font-size: 18px; }

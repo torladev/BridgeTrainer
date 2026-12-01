@@ -306,7 +306,7 @@ export default function App() {
         {view === 'play' && session && contract(session.auction) && (() => {
           const c = contract(session.auction)!;
           const initial: PlayState = { deal: session.deal, trump: c.call[1] as Strain, declarer: c.declarer, plays: [] };
-          return <PlayView key={playKey} initial={initial} help={settings.help} contractCall={c.call} onDone={finishPlay} zoom={settings.zoom} />;
+          return <PlayView key={playKey} initial={initial} help={settings.help} contractCall={c.call} onDone={finishPlay} zoom={settings.zoom} auction={session.auction} />;
         })()}
         {view === 'review' && session && (
           <Review session={session} play={play} analysis={analysis} onNew={() => start(session.theme)} onReplay={() => begin(replay(session))} onPlay={startPlay} onShare={shareCurrent} shareMsg={shareMsg} />
