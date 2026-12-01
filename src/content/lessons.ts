@@ -12,7 +12,8 @@ export interface Lesson {
   title: string;
   summary: string;
   blocks: Block[];
-  practice: { label: string; target: ThemeId | 'puzzles' | 'leads' };
+  /** Øvelse leksjonen peker til. Mangler den, finnes det ingen øvelse ennå. */
+  practice?: { label: string; target: ThemeId | 'puzzles' | 'leads' };
 }
 
 export const LESSONS: Lesson[] = [
@@ -120,6 +121,27 @@ export const LESSONS: Lesson[] = [
       { p: 'Gode utspill: E fra E K, topp av sekvens, en singelton (så du kan trumfe senere), eller høyeste fra en dobbelton. Unngå å spille ut fra en farge med esset uten kongen – du kan miste esset.' },
       { hand: '8 5 3.E K 4.Kn 10 9 2.9 6 3', caption: 'Mot 4♠: spill ut ♥E.' },
       { tip: 'Lytt til budene. Har motstanderne vist en farge, er det ofte lurt å spille en annen. Har makker meldt, spiller du ut i makkers farge.' },
+    ],
+  },
+  {
+    id: 'markeringer',
+    title: 'Markeringer i forsvar',
+    summary: 'Hva det betyr om du legger det minste eller nest minste kortet.',
+    blocks: [
+      { p: 'Når du er motspiller, kan kortene du legger, fortelle makker noe. Det kalles markeringer. Appen bruker standard markeringer, som i Norge ofte kalles «norsk fordeling».' },
+      { h: 'Fordelingsmarkering' },
+      { p: 'Når spillefører spiller en farge, viser du hvor mange kort du har i den:' },
+      { p: 'Høyt, så lavt (nest minste, deretter minste) viser et partall: 2, 4 eller 6 kort. Med ♠9 6 4 2 legger du først ♠4 og så ♠2. Med to kort, for eksempel ♠8 3, legger du ♠8 først.' },
+      { p: 'Lavt, så høyt (minste, deretter nest minste) viser et oddetall: 3 eller 5 kort. Med ♠9 6 2 legger du ♠2 først.' },
+      { tip: 'Hvorfor? Makker kan telle: 13 kort minus blindemanns, sine egne og dine – resten har spillefører. Da vet makker for eksempel når esset skal tas: akkurat når spillefører er tom, så blindemanns lange farge ikke kan nås.' },
+      { h: 'Oppmuntring' },
+      { p: 'Når makker spiller ut en farge og du ikke skal vinne stikket, forteller du om du vil ha fargen fortsatt: høyt kort betyr «fortsett», lavt kort betyr «bytt farge».' },
+      { p: 'Makker spiller ut ♥E. Med ♥K 8 3 legger du ♥8 – du vil gjerne at makker fortsetter, så kongen din blir god. Med ♥9 6 2 legger du ♥2.' },
+      { h: 'Hvilken markering gjelder?' },
+      { p: 'En enkel huskeregel: Spiller makker fargen, markerer du oppmuntring. Spiller spillefører fargen, markerer du fordeling. Bruk bare kort som ikke koster stikk – kast aldri et kort du trenger.' },
+      { h: 'Andre avtaler' },
+      { p: 'Noen spiller lavinter (det omvendte): lavt kort er oppmuntrende, og lavt så høyt viser partall. Andre bruker Lavinthal når de kaster: kastet viser hvilken annen farge de vil ha. Avtal med makker hva dere bruker – i Funbridge står det under innstillingene for markeringer.' },
+      { tip: 'Øvelser i forsvar, der du spiller motspill og makker markerer, kommer senere. Da får du også tilbakemelding på kortene du legger.' },
     ],
   },
 ];

@@ -4,7 +4,7 @@ import { contract, seatAt, strain as strainOf, level as levelOf } from '../engin
 import { explainCall } from '../bidding/engine';
 import type { Session } from '../bidding/practice';
 import { type PlayState, nsTricks, trickWinner, tricks as tricksOf } from '../play/game';
-import { type BestContract, type Line, type PlayAnalysis, type PlayNote, bestContract, bestLine, cardText, contractScore, explainNote, explainSafer, planSummary, recoveredBy, unlucky } from '../play/analysis';
+import { type BestContract, type Line, type PlayAnalysis, type PlayNote, bestContract, bestLine, cardText, contractScore, explainNote, explainSafer, planSummary, recoveredBy, suggestion, unlucky } from '../play/analysis';
 import { BidText } from './Bid';
 
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Feil' } as const;
@@ -58,26 +58,42 @@ function LineView({ play, note, line, title }: { play: PlayState; note: PlayNote
   );
 }
 
+function Suggestion({ play, note, max = 5 }: { play: PlayState; note: PlayNote; max?: number }) {
+  const steps = suggestion(play, note, max);
+  if (!steps.length) return null;
+  return (
+    <div className="sugg">
+      <p className="sugg-t">Forslag til spill – {(() => { const d = note.lines!.better.ns - note.lines!.yours.ns; return d === 1 ? 'ett stikk mer' : `${d} stikk mer`; })()} enn med kortet du spilte:</p>
+      <ol>{steps.map((x, i) => <li key={i}>{x.replace(/^Stikk \d+: /, '')}</li>)}</ol>
+      <p className="why" style={{ margin: '4px 0 0' }}>Begge er regnet med perfekt motspill herfra, så det ekstra stikket kan ikke motspillet ta fra deg.</p>
+    </div>
+  );
+}
+
 function Why({ play, note }: { play: PlayState; note: PlayNote }) {
   const [lines, setLines] = useState<{ yours: Line; better: Line } | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => setLines(null), [note.index]);
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [note.index]);
   const alt = note.best[note.best.length - 1];
   if (!alt) return null;
-  if (!lines)
+  const shown = lines ?? (open && note.lines ? note.lines : null);
+  if (!shown)
     return (
       <button className="btn ghost" style={{ marginTop: 8 }} disabled={busy} onClick={async () => {
+        if (note.lines) { setOpen(true); return; }
         setBusy(true);
         const [yours, better] = await Promise.all([bestLine(play, note.index, note.card), bestLine(play, note.index, alt)]);
         setLines({ yours, better });
         setBusy(false);
-      }}>{busy ? 'Regner …' : 'Vis hvorfor'}</button>
+      }}>{busy ? 'Regner …' : note.lines ? 'Sammenlign med det du spilte' : 'Vis hvorfor'}</button>
     );
   return (
     <div className="why2">
       <p className="why" style={{ margin: '8px 0 4px' }}>Begge fortsettelsene er spilt med perfekt spill fra alle fire. Fet: vinneren av stikket.</p>
-      <LineView play={play} note={note} line={lines.yours} title={<>Med {cardText(note.card)}, slik du spilte:</>} />
-      <LineView play={play} note={note} line={lines.better} title={<>Med {cardText(alt)} i stedet:</>} />
+      <LineView play={play} note={note} line={shown.yours} title={<>Med {cardText(note.card)}, slik du spilte:</>} />
+      <LineView play={play} note={note} line={shown.better} title={<>Med {cardText(alt)} i stedet:</>} />
     </div>
   );
 }
@@ -180,11 +196,13 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                       {made >= level + 6 ? `kontrakten står${made > level + 6 ? ` med ${made - level - 6} overstikk` : ''}` : `${level + 6 - made} bet`}.
                     </b>{' '}
                     {analysis
-                      ? made >= analysis.start && realErrors.length
-                        ? `Det er like mange som er mulig med beste spill fra alle (${analysis.start}). Du gjorde noen feil, men motspillet ga dem tilbake.`
-                        : made > analysis.start
-                          ? `Med beste motspill hadde dere fått ${analysis.start} – motspillet hjalp dere.`
-                          : `Med beste spill kunne dere tatt ${analysis.start} stikk.`
+                      ? made > analysis.start
+                        ? `Med beste motspill hadde dere fått ${analysis.start}, så motspillet hjalp dere.${realErrors.length ? ' Du kunne likevel tatt flere – se forslaget under.' : ''}`
+                        : made === analysis.start && realErrors.length
+                          ? `Det er like mange som er mulig med beste spill fra alle (${analysis.start}). Du gjorde noen feil, men motspillet ga dem tilbake.`
+                          : made < analysis.start
+                            ? `Med beste spill kunne dere tatt ${analysis.start} stikk.`
+                            : `Det er like mange som er mulig med beste spill fra alle (${analysis.start}).`
                       : 'Analyserer spillet …'}
                   </li>
                 )}
@@ -203,7 +221,10 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                   )
                 )}
                 {[...realErrors, ...nsNotes.filter(unlucky)].slice(0, 3).map((n) => (
-                  <li key={n.index}><b>Stikk {Math.floor(n.index / 4) + 1}:</b> {explainNote(play!, n, analysis?.notes)}</li>
+                  <li key={n.index}>
+                    <b>Stikk {Math.floor(n.index / 4) + 1}:</b> {explainNote(play!, n, analysis?.notes)}
+                    {n.lines && !unlucky(n) && <Suggestion play={play!} note={n} max={4} />}
+                  </li>
                 ))}
                 {misses.map((m) => (
                   <li key={m.i}>
@@ -299,6 +320,7 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                   {costIdx(sel).map((n) => (
                     <div key={n.index}>
                       <p style={{ margin: '6px 0 0' }}>{explainNote(play, n, analysis?.notes)}</p>
+                      {n.lines && <Suggestion play={play} note={n} />}
                       {(n.seat === 'N' || n.seat === 'S') && <Why play={play} note={n} />}
                     </div>
                   ))}

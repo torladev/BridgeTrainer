@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { type Card, type Seat, SEAT_NAME } from '../engine/cards';
-import { type PlayState, dummyOf, isOver, legalCards, nsTricks, robotCard, toPlay, tricks } from '../play/game';
+import { type PlayState, dummyOf, isOver, legalCards, nsTricks, toPlay, tricks } from '../play/game';
+import { type DefenderLevel, defenderCard } from '../play/defense';
 import { bestCards } from '../play/analysis';
 import { CardTable } from './CardTable';
 import { Scoreboard } from './Scoreboard';
@@ -15,10 +16,11 @@ interface Props {
   onDone: (p: PlayState) => void;
   zoom: boolean;
   auction?: Auction;
+  defenders: DefenderLevel;
 }
 
 /** Spillebordet: du spiller både spilleførers og blindemanns kort, robotene spiller motspill. */
-export function PlayView({ initial, help, contractCall, onDone, zoom, auction }: Props) {
+export function PlayView({ initial, help, contractCall, onDone, zoom, auction, defenders }: Props) {
   const [p, setP] = useState<PlayState>(initial);
   const [collected, setCollected] = useState(0);
   const [hint, setHint] = useState<Card[]>([]);
@@ -51,8 +53,13 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction }:
   useEffect(() => {
     if (over || waiting) return;
     if (seat === 'E' || seat === 'W') {
-      const id = setTimeout(() => play(seat, robotCard(p, seat)), 650);
-      return () => clearTimeout(id);
+      let live = true;
+      const started = Date.now();
+      defenderCard(p, seat, defenders).then((card) => {
+        const wait = Math.max(0, 650 - (Date.now() - started));
+        setTimeout(() => live && play(seat, card), wait);
+      });
+      return () => { live = false; };
     }
     if (auto) {
       let live = true;

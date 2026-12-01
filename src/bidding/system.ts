@@ -11,6 +11,7 @@ import {
   goodSuit,
 } from '../engine/cards';
 import { type Call, level, strain, isBid } from '../engine/auction';
+import { cfg } from './config';
 
 export interface Shows {
   hp: [number, number];
@@ -65,8 +66,9 @@ export const ruleOf20 = (h: HandInfo) => {
   return h.hp + a + b;
 };
 
-/** Minst 11 hp. Med 11 hp kreves minst 14 poeng (hp + lengdepoeng) eller regelen om 20. */
-export const openable = (h: HandInfo) => h.hp >= 12 || (h.hp === 11 && (h.hp + h.lp >= 14 || ruleOf20(h) >= 20));
+/** Minst 11 hp. Med 11 hp kreves minst 14 poeng (hp + lengdepoeng) eller regelen om 20. Kan settes til 12 hp. */
+export const openable = (h: HandInfo) =>
+  h.hp >= 12 || (cfg.minOpen === '11' && h.hp === 11 && (h.hp + h.lp >= 14 || ruleOf20(h) >= 20));
 
 /** Valg av minoråpning etter systemet: lengste minor; lik lengde gir 1♦, unntatt 3-3 og 3♦/2♣ som gir 1♣. */
 export function minorOpening(h: HandInfo): 'C' | 'D' {
@@ -91,7 +93,7 @@ const gambling = (h: HandInfo) =>
   );
 
 // ---------- Åpningsbud ----------
-const OPENINGS: Rule[] = [
+const openings = (): Rule[] => [
   r('3N', 'Gambling: solid 7-korts minor uten ess eller konge ved siden', { hp: [9, 13] }, gambling,
     'Makker kan passe med stopp i de andre fargene, eller flykte til 4♣/5♣.'),
   r('2C', 'Sterk: 18–23 hp med god lang farge, eller balansert 22–23 hp', { hp: [18, 37], forcing: true },
@@ -108,13 +110,16 @@ const OPENINGS: Rule[] = [
   r('1C', '11–21 hp, ingen 5-korts major, vanligvis minst 3 kløver', { hp: [11, 21] },
     (h) => openable(h) && minorOpening(h) === 'C',
     'Åpnes med lengste minor. Med 3-3 i minor åpner du også 1♣, og med 4-4-3-2 (3♦ og 2♣) kan 1♣ ha bare 2 kløver.'),
-  r('2H', 'Svak: 5–10 hp og 6 gode hjerter', { hp: [5, 10], len: { H: 6 } },
-    (h) => h.len.H === 6 && between(h, 5, 10) && goodSuit(h, 'H') && h.len.S < 4),
-  r('2S', 'Svak: 5–10 hp og 6 gode spar', { hp: [5, 10], len: { S: 6 } },
-    (h) => h.len.S === 6 && between(h, 5, 10) && goodSuit(h, 'S') && h.len.H < 4),
-  r('2D', 'Multi: 5–10 hp og 6 hjerter eller 6 spar', { hp: [5, 10] },
-    (h) => (h.len.H === 6 || h.len.S === 6) && between(h, 5, 10),
-    'Brukes når fargen ikke er god nok til et naturlig svakt 2♥/2♠.'),
+  r('2H', `Svak: 5–10 hp og 6 ${cfg.multi ? 'gode ' : ''}hjerter`, { hp: [5, 10], len: { H: 6 } },
+    (h) => h.len.H === 6 && between(h, 5, 10) && (!cfg.multi || goodSuit(h, 'H')) && h.len.S < 4),
+  r('2S', `Svak: 5–10 hp og 6 ${cfg.multi ? 'gode ' : ''}spar`, { hp: [5, 10], len: { S: 6 } },
+    (h) => h.len.S === 6 && between(h, 5, 10) && (!cfg.multi || goodSuit(h, 'S')) && h.len.H < 4),
+  cfg.multi
+    ? r('2D', 'Multi: 5–10 hp og 6 hjerter eller 6 spar', { hp: [5, 10] },
+        (h) => (h.len.H === 6 || h.len.S === 6) && between(h, 5, 10),
+        'Brukes når fargen ikke er god nok til et naturlig svakt 2♥/2♠.')
+    : r('2D', 'Svak: 5–10 hp og 6 ruter', { hp: [5, 10], len: { D: 6 } },
+        (h) => h.len.D === 6 && between(h, 5, 10) && h.len.H < 4 && h.len.S < 4),
   ...MAJORS.map((s) => r(`4${s}`, `Sperre: minst 8 ${SUIT_NAME[s]}, under åpningsstyrke`, { hp: [2, 10], len: { [s]: 8 } },
     (h) => h.len[s] >= 8 && h.hp <= 10)),
   ...(['S', 'H', 'D', 'C'] as Suit[]).map((s) => r(`3${s}`, `Sperre: 2–8 hp og 7 ${SUIT_NAME[s]}`, { hp: [2, 8], len: { [s]: 7 } },
@@ -209,18 +214,25 @@ function majorResponses(M: 'H' | 'S'): Rule[] {
 // ---------- Svar på 1NT ----------
 const smolenHand = (h: HandInfo) =>
   h.hp >= 10 && ((h.len.H === 5 && h.len.S === 4) || (h.len.S === 5 && h.len.H === 4));
-const NT_RESPONSES: Rule[] = [
+const ntResponses = (): Rule[] => [
   r('2D', 'Overføring: minst 5 hjerter', { hp: [0, 37], len: { H: 5 } },
-    (h) => h.len.H >= 5 && h.len.H > h.len.S && !smolenHand(h), 'Åpner melder 2♥. Du kan ha alt fra 0 hp.'),
+    (h) => h.len.H >= 5 && h.len.H > h.len.S && !(cfg.smolen && smolenHand(h)), 'Åpner melder 2♥. Du kan ha alt fra 0 hp.'),
   r('2H', 'Overføring: minst 5 spar', { hp: [0, 37], len: { S: 5 } },
-    (h) => h.len.S >= 5 && h.len.S >= h.len.H && !smolenHand(h), 'Åpner melder 2♠. Du kan ha alt fra 0 hp.'),
+    (h) => h.len.S >= 5 && h.len.S >= h.len.H && !(cfg.smolen && smolenHand(h)), 'Åpner melder 2♠. Du kan ha alt fra 0 hp.'),
   r('2C', 'Stayman: spør etter 4-korts major, 8+ hp', { hp: [8, 37], forcing: true },
-    (h) => h.hp >= 8 && (h.len.H >= 4 || h.len.S >= 4 || between(h, 8, 9)),
-    'Åpner svarer 2♦ (ingen major), 2♥ eller 2♠. Brukes også med 8–9 hp uten major for å invitere med 2NT.'),
-  r('2S', 'Overføring: minst 6 kløver, svak', { hp: [0, 7], len: { C: 6 } }, (h) => h.len.C >= 6 && h.hp <= 7,
-    'Åpner melder 3♣, og du passer.'),
-  r('2N', 'Overføring: minst 6 ruter, svak', { hp: [0, 7], len: { D: 6 } }, (h) => h.len.D >= 6 && h.hp <= 7,
-    'Åpner melder 3♦, og du passer.'),
+    (h) => h.hp >= 8 && (h.len.H >= 4 || h.len.S >= 4 || (cfg.minorTransfers && between(h, 8, 9))),
+    cfg.minorTransfers
+      ? 'Åpner svarer 2♦ (ingen major), 2♥ eller 2♠. Brukes også med 8–9 hp uten major for å invitere med 2NT.'
+      : 'Åpner svarer 2♦ (ingen major), 2♥ eller 2♠.'),
+  ...(cfg.minorTransfers
+    ? [
+        r('2S', 'Overføring: minst 6 kløver, svak', { hp: [0, 7], len: { C: 6 } }, (h) => h.len.C >= 6 && h.hp <= 7,
+          'Åpner melder 3♣, og du passer.'),
+        r('2N', 'Overføring: minst 6 ruter, svak', { hp: [0, 7], len: { D: 6 } }, (h) => h.len.D >= 6 && h.hp <= 7,
+          'Åpner melder 3♦, og du passer.'),
+      ]
+    : [r('2N', 'Invitt: 8–9 hp, ingen 4-korts major', { hp: [8, 9], invite: true }, (h) => between(h, 8, 9),
+        'Åpner melder 3NT med maksimum, ellers pass.')]),
   r('3N', '10–15 hp, ingen 4-korts major', { hp: [10, 15] }, (h) => between(h, 10, 15)),
   r('P', 'Pass: 0–7 hp', { hp: [0, 7] }, (h) => h.hp <= 7),
 ];
@@ -307,7 +319,13 @@ const TWO_NT: Record<string, Rule[]> = {
 };
 
 // ---------- Svar på 2♣ (ess-svar) ----------
-const TWO_CLUBS: Rule[] = [
+const twoClubResponses = (): Rule[] => cfg.twoClubResponses === 'vent' ? [
+  ...(['H', 'S', 'C', 'D'] as Suit[]).map((x) =>
+    r(`${x === 'H' || x === 'S' ? 2 : 3}${x}`, `Positivt: 8+ hp og minst 5 gode ${SUIT_NAME[x]}`, { hp: [8, 37], len: { [x]: 5 }, forcing: true },
+      (h) => h.hp >= 8 && h.len[x] >= 5 && goodSuit(h, x))),
+  r('2N', 'Positivt: 8+ hp, balansert', { hp: [8, 37], forcing: true }, (h) => h.hp >= 8 && h.balanced),
+  r('2D', 'Venter: under 8 hp eller ingen god farge', { hp: [0, 12] }, () => true, 'Åpner beskriver hånden sin videre.'),
+] : [
   r('2N', 'To ess', { hp: [8, 37] }, (h) => h.aces.length >= 2),
   r('2H', 'Ess i hjerter', { hp: [4, 37] }, (h) => h.aces.includes('H')),
   r('2S', 'Ess i spar', { hp: [4, 37] }, (h) => h.aces.includes('S')),
@@ -328,6 +346,19 @@ function weakTwoResponses(M: 'H' | 'S'): Rule[] {
     r('P', 'Pass', { hp: [0, 15] }, () => true),
   ];
 }
+function weakTwoDiamondResponses(): Rule[] {
+  return [
+    r('2N', 'Sterk forespørsel: 16+ hp', { hp: [16, 37], forcing: true }, (h) => h.hp >= 16,
+      'Åpner melder 3♦ med minimum, 3NT med maksimum.'),
+    r('3D', 'Sperre: 3 ruter, ikke invitt', { hp: [0, 15], len: { D: 3 }, trump: 'D' }, (h) => h.len.D >= 3),
+    r('P', 'Pass', { hp: [0, 15] }, () => true),
+  ];
+}
+const WEAK_2D_ASK: Rule[] = [
+  r('3N', 'Maksimum (8–10 hp)', { hp: [8, 10] }, (h) => h.hp >= 8),
+  r('3D', 'Minimum (5–7 hp)', { hp: [5, 7] }, () => true),
+];
+
 const MULTI: Record<string, Rule[]> = {
   '2D': [
     r('2N', 'Sterk forespørsel: 16+ hp', { hp: [16, 37], forcing: true }, (h) => h.hp >= 16,
@@ -495,15 +526,26 @@ function twoClubRebid(): Rule[] {
 
 /** Alle regler for en situasjon. Returnerer null hvis systemet ikke har avtaler her. */
 export function rulesFor(key: string): Rule[] | null {
-  if (key === '') return OPENINGS;
+  if (key === '') return openings();
   if (key === '1C' || key === '1D') return minorResponses(key[1] as 'C' | 'D');
   if (key === '1H' || key === '1S') return majorResponses(key[1] as 'H' | 'S');
-  if (key === '1N') return NT_RESPONSES;
-  if (key === '2C') return TWO_CLUBS;
+  if (key === '1N') return ntResponses();
+  if (key === '2C') return twoClubResponses();
   if (key === '2H' || key === '2S') return weakTwoResponses(key[1] as 'H' | 'S');
+  if (!cfg.multi && key === '2D') return weakTwoDiamondResponses();
+  if (!cfg.multi && key === '2D-2N') return WEAK_2D_ASK;
+  // Avtaler som avhenger av valgene i budsystemet
+  if (!cfg.minorTransfers && (key === '1N-2S')) return null;
+  if (!cfg.minorTransfers && key === '1N-2N')
+    return [
+      r('3N', 'Takker ja: 16–17 hp', { hp: [16, 17] }, (h) => h.hp >= 16),
+      r('P', 'Takker nei: 15 hp', { hp: [15, 15] }, () => true),
+    ];
+  if (!cfg.smolen && (key === '1N-2C-2D-3H' || key === '1N-2C-2D-3S')) return null;
+  if (!cfg.smolen && key === '1N-2C-2D') return NT_REBIDS[key].filter((x) => x.call !== '3H' && x.call !== '3S');
   if (NT_REBIDS[key]) return NT_REBIDS[key];
   if (TWO_NT[key]) return TWO_NT[key];
-  if (MULTI[key]) return MULTI[key];
+  if (cfg.multi && MULTI[key]) return MULTI[key];
   const parts = key.split('-');
   if (parts.length === 2 && parts[0] === '2C') return twoClubRebid();
   if (parts.length === 2) return openerRebid(parts[0], parts[1]);

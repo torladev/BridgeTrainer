@@ -1,26 +1,27 @@
+import type { DefenderLevel } from '../play/defense';
 import { THEMES, type ThemeId } from '../bidding/practice';
 
 export interface Settings {
   help: boolean;
   showHp: boolean;
   zoom: boolean;
+  puzzleInstant: boolean;
+  defenders: DefenderLevel;
 }
 export type Progress = Partial<Record<ThemeId, { n: number; ok: number }>>;
 
 interface Props {
   progress: Progress;
-  settings: Settings;
-  onSettings: (s: Settings) => void;
   onStart: (t: ThemeId) => void;
   games: number;
   onHistory: () => void;
   puzzles: { solved: number; total: number };
   leads: { n: number; ok: number };
   lessons: { read: number; total: number };
-  onGo: (v: 'puzzles' | 'leads' | 'lessons') => void;
+  onGo: (v: 'puzzles' | 'leads' | 'lessons' | 'settings') => void;
 }
 
-export function Home({ progress, settings, onSettings, onStart, games, onHistory, puzzles, leads, lessons, onGo }: Props) {
+export function Home({ progress, onStart, games, onHistory, puzzles, leads, lessons, onGo }: Props) {
   const total = Object.values(progress).reduce((a, p) => ({ n: a.n + (p?.n ?? 0), ok: a.ok + (p?.ok ?? 0) }), { n: 0, ok: 0 });
   return (
     <section className="view" id="v-home">
@@ -76,20 +77,11 @@ export function Home({ progress, settings, onSettings, onStart, games, onHistory
         <h3>Tidligere spill</h3>
         <p>{games ? `${games} spill lagret. Se gjennomgangen igjen, eller del et spill.` : 'Spillene du spiller, lagres her.'}</p>
       </button>
-      <div className="settings">
-        <label>
-          <input type="checkbox" id="opt-help" checked={settings.help} onChange={(e) => onSettings({ ...settings, help: e.target.checked })} />
-          Forklaring og tilbakemelding underveis
-        </label>
-        <label>
-          <input type="checkbox" id="opt-hp" checked={settings.showHp} onChange={(e) => onSettings({ ...settings, showHp: e.target.checked })} />
-          Vis hp for hånden min
-        </label>
-        <label>
-          <input type="checkbox" id="opt-zoom" checked={settings.zoom} onChange={(e) => onSettings({ ...settings, zoom: e.target.checked })} />
-          Forstørr fargen før jeg spiller et kort (to trykk)
-        </label>
-      </div>
+      <button className="tile" onClick={() => onGo('settings')}>
+        <span className="ic bk" />
+        <h3>Innstillinger</h3>
+        <p>Motstandernes nivå, budsystem og hjelp.</p>
+      </button>
       <p className="foot">Budsystem: 5-korts major, 1NT 15–17, sterk 2♣, Multi 2♦ – som i Funbridge-innstillingene dine.</p>
       <details className="about">
         <summary>Om appen</summary>

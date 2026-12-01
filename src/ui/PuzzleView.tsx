@@ -9,7 +9,7 @@ import { Scoreboard } from './Scoreboard';
 import { TableInfo } from './TableInfo';
 import { BidText } from './Bid';
 
-type Phase = 'intro' | 'play' | 'checking' | 'failed' | 'solved';
+type Phase = 'intro' | 'play' | 'checking' | 'failed' | 'solved' | 'down';
 
 interface Props {
   puzzle: Puzzle;
@@ -17,10 +17,12 @@ interface Props {
   onBack: () => void;
   onNext: (() => void) | null;
   zoom: boolean;
+  /** Si fra med en gang når et kort lar motspillet beite (ellers etter at oppgaven er spilt ferdig). */
+  instant: boolean;
 }
 
 /** En spilleføringsoppgave: motspillet spiller perfekt, og DDS sjekker hvert kort du spiller. */
-export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom }: Props) {
+export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom, instant }: Props) {
   const start = (): PlayState => ({
     deal: parseDealPbn(puzzle.deal),
     trump: puzzleTrump(puzzle),
@@ -37,6 +39,8 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom }: Props) {
   const [auto, setAuto] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [lastGood, setLastGood] = useState<PlayState | null>(null);
+  /** Første kort som lot motspillet beite (når vi ikke sier fra med en gang). */
+  const [firstFail, setFirstFail] = useState<{ index: number; card: Card } | null>(null);
 
   const need = Number(puzzle.contract[0]) + 6;
   const t = tricks(p);
@@ -63,6 +67,11 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ns, waiting, phase]);
 
+  // Uten beskjed underveis: når motspillet har tatt for mange stikk, er oppgaven ferdig
+  useEffect(() => {
+    if (!instant && phase === 'play' && !waiting && completed - ns > 13 - need) setPhase('down');
+  }, [instant, phase, waiting, completed, ns, need]);
+
   // Motspillet spiller perfekt (og «spill resten» spiller beste kort for deg)
   useEffect(() => {
     if (phase !== 'play' || waiting || isOver(p)) return;
@@ -82,6 +91,14 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom }: Props) {
     setP(next);
     setShowHint(false);
     setHintCards([]);
+    if (!instant) {
+      // Sjekk i bakgrunnen og husk det første kortet som lot motspillet beite – men si ingenting ennå
+      const index = next.plays.length - 1;
+      ddTotal(next).then((total) => {
+        if (total < need) setFirstFail((f) => f ?? { index, card });
+      });
+      return;
+    }
     setPhase('checking');
     const total = await ddTotal(next);
     if (total < need) {
@@ -101,6 +118,16 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom }: Props) {
     setCollected(0);
     setPhase('play');
     setAuto(false);
+    setFirstFail(null);
+  };
+  const retryFromMistake = () => {
+    if (!firstFail) return;
+    const back = { ...p, plays: p.plays.slice(0, firstFail.index) };
+    setP(back);
+    setCollected(tricks(back).completed.length);
+    setFirstFail(null);
+    setAuto(false);
+    setPhase('play');
   };
 
   const sheet = () => {
@@ -111,7 +138,11 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom }: Props) {
           <div>
             <p className="mean">{puzzle.title}</p>
             <p className="why plain">{puzzle.intro}</p>
-            <p className="why">Motspillerne spiller perfekt. Hvis et kort gjør at kontrakten kan beites, får du beskjed med en gang.</p>
+            <p className="why">
+              {instant
+                ? 'Motspillerne spiller perfekt. Hvis et kort gjør at kontrakten kan beites, får du beskjed med en gang.'
+                : 'Motspillerne spiller perfekt. Spill oppgaven ferdig – etterpå får du vite om kontrakten sto, og hvor det eventuelt gikk galt.'}
+            </p>
             <div className="acts"><button className="btn brass" onClick={() => setPhase('play')}>Start</button></div>
           </div>
         </div>
@@ -125,6 +156,26 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom }: Props) {
             <p className="why plain">{cardText(p.plays[p.plays.length - 1].card)} gjør at motspillet kan beite kontrakten med perfekt spill. Ta kortet tilbake og prøv noe annet.</p>
             <div className="acts">
               <button className="btn brass" onClick={undo}>Ta tilbake</button>
+              <button className="btn ghost" onClick={() => { setShowSolution(true); setAssisted(true); }}>Vis løsningen</button>
+            </div>
+            {showSolution && <p className="why plain" style={{ marginTop: 10 }}>{puzzle.solution}</p>}
+          </div>
+        </div>
+      );
+    if (phase === 'down')
+      return (
+        <div className="lift">
+          <div className="bigc" style={{ background: 'var(--bad)', color: '#fff' }}>✗</div>
+          <div>
+            <p className="mean">Kontrakten gikk bet</p>
+            <p className="why plain">
+              {firstFail
+                ? `Feilen kom i stikk ${Math.floor(firstFail.index / 4) + 1}: ${cardText(firstFail.card)} gjorde at motspillet kunne beite kontrakten med perfekt spill.`
+                : 'Finner kortet der det gikk galt …'}
+            </p>
+            <div className="acts">
+              {firstFail && <button className="btn brass" onClick={retryFromMistake}>Prøv igjen fra stikk {Math.floor(firstFail.index / 4) + 1}</button>}
+              <button className="btn ghost" onClick={restart}>Start på nytt</button>
               <button className="btn ghost" onClick={() => { setShowSolution(true); setAssisted(true); }}>Vis løsningen</button>
             </div>
             {showSolution && <p className="why plain" style={{ marginTop: 10 }}>{puzzle.solution}</p>}

@@ -357,6 +357,13 @@ Hver fase gir noe du kan bruke med en gang.
   - Seks korte leksjoner (åpning, svar, 1NT, spilleplan, teknikker, utspill), som lenker til øvelsene. Eksemplene er sjekket mot budmotoren.
   - Spillhistorikk med PBN-eksport.
 
+- **Innstillinger:** motstandernes nivå (lett, middels, sterk – sterk prøver kortene i mange
+  mulige fordelinger av kortene den ikke ser), valg i budsystemet (se BUDSYSTEM.md, avsnitt 7)
+  og hjelp.
+
+- **Leksjon om markeringer** (fordeling og oppmuntring, standard «norsk fordeling»). Øvelser kommer
+  med forsvar.
+
 ## 9. Neste steg
 1. ~~Send skjermbilde av budsystemet i Funbridge~~ – gjort, se BUDSYSTEM.md.
 2. (Valgfritt) En rask klikkbar designskisse av budboksen og bordet som artefakt.

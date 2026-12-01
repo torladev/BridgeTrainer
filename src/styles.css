@@ -304,3 +304,20 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .sbstate.bad { color: var(--bad); }
 .tl .unlucky { background: light-dark(#e3e0d8, #33403a); color: var(--muted); border: 2px dashed var(--muted); }
 .tl .safer { border: 2px solid #3d7fb8; color: #3d7fb8; }
+
+/* Forslag til spill */
+.sugg { margin: 8px 0 4px; background: light-dark(#eef5f0, #1d3428); border-left: 4px solid var(--ok); border-radius: 8px; padding: 8px 10px; }
+.sugg-t { margin: 0 0 4px; font-weight: 700; font-size: 14px; }
+.sugg ol { margin: 0; padding-left: 20px; font-size: 14px; }
+.sugg li { margin-bottom: 3px; }
+
+/* Innstillinger */
+#v-settings { overflow: auto; align-content: start; }
+.choice { display: grid; gap: 6px; margin: 6px 0 10px; }
+.choice label, .toggle { display: flex; gap: 10px; align-items: flex-start; padding: 9px 11px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.choice label.on { border-color: var(--brass); background: light-dark(#f6efdc, #2a2716); }
+.choice input, .toggle input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--felt); flex: none; }
+.choice span, .toggle span { display: grid; gap: 2px; }
+.choice small, .toggle small { color: var(--muted); font-size: 13px; }
+.toggle { margin: 6px 0; }
+.sublabel { margin: 12px 0 0; font-weight: 700; }
