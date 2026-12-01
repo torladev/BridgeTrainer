@@ -17,12 +17,14 @@ interface Props {
   onBack: () => void;
   onNext: (() => void) | null;
   zoom: boolean;
+  /** Nummeret oppgaven har i listen. */
+  number: number;
   /** Si fra med en gang når et kort lar motspillet beite (ellers etter at oppgaven er spilt ferdig). */
   instant: boolean;
 }
 
 /** En spilleføringsoppgave: motspillet spiller perfekt, og DDS sjekker hvert kort du spiller. */
-export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom, instant }: Props) {
+export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom, instant, number }: Props) {
   const start = (): PlayState => ({
     deal: parseDealPbn(puzzle.deal),
     trump: puzzleTrump(puzzle),
@@ -151,7 +153,7 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom, instant }: 
         <div className="lift">
           <div className="bigc"><BidText call={puzzle.contract} /></div>
           <div>
-            <p className="mean">{puzzle.title}</p>
+            <p className="mean">Oppgave {number}</p>
             <p className="why plain">{puzzle.intro}</p>
             <p className="why">
               {instant
@@ -173,7 +175,7 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom, instant }: 
               <button className="btn brass" onClick={undo}>Ta tilbake</button>
               <button className="btn ghost" onClick={() => { setShowSolution(true); setAssisted(true); }}>Vis løsningen</button>
             </div>
-            {showSolution && <p className="why plain" style={{ marginTop: 10 }}>{puzzle.solution}</p>}
+            {showSolution && <p className="why plain" style={{ marginTop: 10 }}><b>Teknikk: {puzzle.technique} – {puzzle.title}.</b> {puzzle.solution}</p>}
           </div>
         </div>
       );
@@ -193,7 +195,7 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom, instant }: 
               <button className="btn ghost" onClick={restart}>Start på nytt</button>
               <button className="btn ghost" onClick={() => { setShowSolution(true); setAssisted(true); }}>Vis løsningen</button>
             </div>
-            {showSolution && <p className="why plain" style={{ marginTop: 10 }}>{puzzle.solution}</p>}
+            {showSolution && <p className="why plain" style={{ marginTop: 10 }}><b>Teknikk: {puzzle.technique} – {puzzle.title}.</b> {puzzle.solution}</p>}
           </div>
         </div>
       );
@@ -203,7 +205,7 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom, instant }: 
           <div className="bigc" style={{ background: 'var(--ok)', color: '#fff' }}>✓</div>
           <div>
             <p className="mean">{assisted ? 'Kontrakten står – med litt hjelp' : 'Løst! Kontrakten står.'}</p>
-            <p className="why plain">{puzzle.solution}</p>
+            <p className="why plain"><b>Teknikk: {puzzle.technique} – {puzzle.title}.</b> {puzzle.solution}</p>
             <div className="acts">
               {onNext && <button className="btn brass" onClick={onNext}>Neste oppgave</button>}
               <button className="btn ghost" onClick={restart}>Prøv igjen</button>
@@ -217,8 +219,8 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom, instant }: 
         <div className="lift">
           <div className="bigc f">?</div>
           <div>
-            <p className="mean">Løsning</p>
-            <p className="why plain">{puzzle.solution}</p>
+            <p className="mean">Løsning – {puzzle.title}</p>
+            <p className="why plain"><b>Teknikk: {puzzle.technique}.</b> {puzzle.solution}</p>
             <div className="acts"><button className="btn ghost" onClick={() => setShowSolution(false)}>Lukk</button></div>
           </div>
         </div>
@@ -251,7 +253,7 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom, instant }: 
           <Scoreboard ns={ns} ew={t.completed.length - ns} need={need} />
         </div>
         <p className="pstatus">
-          {auto && waiting && phase === 'play' ? 'Trykk på bordet for neste stikk' : phase === 'checking' ? 'Sjekker …' : userTurn ? `Din tur: spill fra ${SEAT_NAME[seat]}${seat === 'N' ? ' (blindemann)' : ''}` : phase === 'play' ? `${SEAT_NAME[seat]} tenker …` : puzzle.technique}
+          {auto && waiting && phase === 'play' ? 'Trykk på bordet for neste stikk' : phase === 'checking' ? 'Sjekker …' : userTurn ? `Din tur: spill fra ${SEAT_NAME[seat]}${seat === 'N' ? ' (blindemann)' : ''}` : phase === 'play' ? `${SEAT_NAME[seat]} tenker …` : `Oppgave ${number}`}
         </p>
         <div className="acts">
           <button className="btn ghost" disabled={phase !== 'play'} onClick={() => setShowHint(true)}>Hint</button>

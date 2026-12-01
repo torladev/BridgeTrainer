@@ -12,13 +12,13 @@ export function PuzzleList({ progress, onOpen }: { progress: PuzzleProgress; onO
         <h1>Spilleføringsoppgaver</h1>
         <span className="tag ok">{solved} av {PUZZLES.length} løst</span>
       </div>
-      <p className="empty-h" style={{ margin: '0 0 4px' }}>Du spiller både din hånd og blindemann. Motspillerne spiller perfekt, og du får beskjed med en gang hvis et kort lar dem beite kontrakten.</p>
+      <p className="empty-h" style={{ margin: '0 0 4px' }}>Du spiller både din hånd og blindemann, og motspillerne spiller perfekt. Hva oppgaven handler om, ser du først når du har løst den.</p>
       <ul className="games">
         {PUZZLES.map((p, i) => (
           <li key={p.id} className="game">
             <div className="gmain">
-              <span className="gc">{i + 1}. {p.title}</span>
-              <span className="gmeta"><BidText call={p.contract} /> · {p.technique}</span>
+              <span className="gc">Oppgave {i + 1} · <BidText call={p.contract} /></span>
+              <span className="gmeta">{progress[p.id] ? `${p.title} (${p.technique.toLowerCase()})` : 'Teknikken vises når du har løst oppgaven.'}</span>
               {progress[p.id] && <span className="gstat">{progress[p.id] === 'clean' ? '✓ Løst' : 'Løst med hjelp'}</span>}
             </div>
             <div className="acts"><button className="btn" onClick={() => onOpen(p)}>{progress[p.id] ? 'Prøv igjen' : 'Start'}</button></div>

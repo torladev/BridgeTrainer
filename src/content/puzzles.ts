@@ -12,6 +12,7 @@ export interface Puzzle {
   contract: string; // f.eks. '4S'
   declarer: Seat;
   lead: Card; // Vests utspill
+  /** Nøytral oppgavetekst som ikke røper løsningen. Tittel og teknikk vises først etterpå. */
   intro: string;
   hint: string;
   solution: string;
@@ -28,7 +29,7 @@ export const PUZZLES: Puzzle[] = [
     contract: '4S',
     declarer: 'S',
     lead: { suit: 'C', rank: 13 },
-    intro: 'Du spiller 4♠. Vest spiller ut ♣K. Tell taperne dine før du spiller noe.',
+    intro: 'Du spiller 4♠. Vest spiller ut ♣K. Tell taperne dine og legg en plan før du spiller fra blindemann.',
     hint: 'Du har to hjertertapere. Blindemann har bare to hjerter – og tre trumf. Hva skjer med trumfene på blindemann hvis du trekker trumf med en gang?',
     solution:
       'Du har fire tapere: to i hjerter, én i kløver og én i ruter. Løsningen er å trumfe den tredje hjerteren på blindemann. ' +
@@ -44,7 +45,7 @@ export const PUZZLES: Puzzle[] = [
     contract: '3N',
     declarer: 'S',
     lead: { suit: 'H', rank: 12 },
-    intro: 'Du spiller 3NT. Vest spiller ut ♥D. Du har 8 sikre stikk. Hvor finner du det niende?',
+    intro: 'Du spiller 3NT. Vest spiller ut ♥D. Tell stikkene dine og legg en plan før du spiller fra blindemann.',
     hint: 'Blindemann har ♠E D. Hvis ♠K sitter hos Vest, kan du vinne med damen – men bare hvis du spiller mot E D fra din egen hånd.',
     solution:
       'Du har 8 sikre stikk: ♠E, to i hjerter, tre i ruter og to i kløver. Det niende stikket kommer fra en maske i spar. ' +
@@ -60,7 +61,7 @@ export const PUZZLES: Puzzle[] = [
     contract: '3N',
     declarer: 'S',
     lead: { suit: 'H', rank: 12 },
-    intro: 'Du spiller 3NT. Vest spiller ut ♥D. Blindemann har en flott kløverfarge – men mangler ♣E.',
+    intro: 'Du spiller 3NT. Vest spiller ut ♥D. Tell stikkene dine og legg en plan før du spiller fra blindemann.',
     hint: 'Motspillet kan holde tilbake ♣E til du er tom for kløver. Hvordan kommer du da over til blindemann for å ta de gode kløverne?',
     solution:
       'Du trenger kløverstikkene, og må derfor drive ut ♣E. Motspillet holder tilbake esset til du ikke har flere kløver. ' +
@@ -76,7 +77,7 @@ export const PUZZLES: Puzzle[] = [
     contract: '3N',
     declarer: 'S',
     lead: { suit: 'S', rank: 13 },
-    intro: 'Du spiller 3NT. Vest spiller ut ♠K. Du må godspille ruter, og Øst har kanskje ♦E.',
+    intro: 'Du spiller 3NT. Vest spiller ut ♠K. Tell stikkene dine og legg en plan før du spiller fra blindemann.',
     hint: 'Hvis Øst kommer inn med ♦E og har en spar igjen å spille tilbake, tar Vest alle sparene sine. Kan du sørge for at Øst er tom for spar?',
     solution:
       'Du må gi bort ett stikk til ♦E. Ser du på sparene: Vest har en lang farge og ingen innkomst ved siden av. ' +
@@ -92,7 +93,7 @@ export const PUZZLES: Puzzle[] = [
     contract: '4H',
     declarer: 'S',
     lead: { suit: 'S', rank: 12 },
-    intro: 'Du spiller 4♥. Vest spiller ut ♠D. Du mangler ♥E, og motspillet kommer inn før du har trukket trumf.',
+    intro: 'Du spiller 4♥. Vest spiller ut ♠D. Tell taperne dine og legg en plan før du spiller fra blindemann.',
     hint: 'Blindemann har ♦E K D, og du har bare én ruter. Hva kan du gjøre med de to siste ruterne før du slipper motspillet inn?',
     solution:
       'Du har fem tapere: ♥E, tre i kløver og én i spar. Men blindemann har tre rutervinnere, og du har bare én ruter. ' +
@@ -108,7 +109,7 @@ export const PUZZLES: Puzzle[] = [
     contract: '3N',
     declarer: 'S',
     lead: { suit: 'H', rank: 13 },
-    intro: 'Du spiller 3NT. Vest spiller ut ♥K. Ruterfargen gir deg fem stikk – hvis du spiller den riktig.',
+    intro: 'Du spiller 3NT. Vest spiller ut ♥K. Tell stikkene dine og legg en plan før du spiller fra blindemann.',
     hint: 'Blindemann har ingen innkomster utenom ruter. Hvis ♦K står igjen på hånden din etter to runder, blir ruterne hos Nord sittende fast.',
     solution:
       'Med to kort i ruter på din hånd og fem hos blindemann må du spille det høye kortet fra den korte hånden først. ' +
