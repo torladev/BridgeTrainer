@@ -63,6 +63,26 @@ describe('forklaringer og vurdering', () => {
   });
 });
 
+describe('slem', () => {
+  // Spill fra mobilen: Nord 20 hp, Syd 13 hp med seks ruter. Roboten stoppet i 3NT, men 6NT står.
+  const N = hand('A543.74.AK3.AKQ8');
+  const S = hand('K2.AK2.QJT965.62');
+  it('Nord inviterer til slem med kvantitativ 4NT', () => {
+    const a: Auction = { dealer: 'S', calls: ['1D', 'P', '1S', 'P', '2D', 'P'] };
+    expect(chooseCall(a, N).call).toBe('4N');
+    expect(explainCall({ ...a, calls: [...a.calls, '4N'] }, 6).meaning).toContain('kvantitativ');
+  });
+  it('Syd sier ja med 13 hp og sekskortsfarge, og dere havner i 6NT', () => {
+    const a: Auction = { dealer: 'S', calls: [] };
+    const deal = { N, S, E: [], W: [] };
+    while (!isFinished(a)) {
+      const seat = toAct(a);
+      a.calls.push(seat === 'N' || seat === 'S' ? chooseCall(a, deal[seat]).call : 'P');
+    }
+    expect(contract(a)?.call).toBe('6N');
+  });
+});
+
 describe('robotbudgivning', () => {
   it('fullfører budrunder for alle temaer uten feil', () => {
     for (const t of THEMES) {

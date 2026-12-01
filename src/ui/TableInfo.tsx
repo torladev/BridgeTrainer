@@ -30,8 +30,11 @@ export function TableInfo({ auction, p, onClose }: { auction?: Auction; p: PlayS
             <div className="lasttrick">
               {last.cards.map((x) => (
                 <span key={x.seat} className={x.seat === last.winner ? 'win' : ''}>
-                  <small>{SEAT_SHORT[x.seat]}</small>
-                  <b className={isRed(x.card.suit) ? 'red' : ''}>{SUIT_SYMBOL[x.card.suit]}{rankLabel(x.card.rank)}</b>
+                  <small>{SEAT_NAME[x.seat]}{x.seat === last.winner ? ' vant' : ''}</small>
+                  <span className={`mini fc${isRed(x.card.suit) ? ' r' : ''}`} data-s={SUIT_SYMBOL[x.card.suit]}>
+                    <span>{rankLabel(x.card.rank)}</span>
+                    <em>{SUIT_SYMBOL[x.card.suit]}</em>
+                  </span>
                 </span>
               ))}
             </div>

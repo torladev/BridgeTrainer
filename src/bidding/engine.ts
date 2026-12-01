@@ -145,6 +145,14 @@ function naturalExplain(call: Call, ctx: Ctx, a: Auction, i: number): Explanatio
   const lvl = level(call);
   // Blackwood når en farge er avtalt
   const trump = agreedTrump(ctx);
+  if (call === '4N' && !trump)
+    return {
+      call,
+      meaning: 'Invitt til slem (kvantitativ 4NT)',
+      detail: 'Ingen avtalt farge: makker melder 6NT med maksimum av det han har vist, ellers pass.',
+      shows: { hp: [0, 37], invite: true },
+      system: true,
+    };
   if (call === '4N' && trump)
     return {
       call,
@@ -229,13 +237,20 @@ function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
   const ptsText = `${fitText} til sammen ca. ${roundTotal} poeng.`;
 
   // Svar på Blackwood
-  if (ctx.partnerLastCall === '4N' && trump) {
-    const kc = h.aces.length + (h.kings.includes(trump) ? 1 : 0);
-    const resp = kc === 0 || kc === 3 ? '5C' : kc === 1 || kc === 4 ? '5D' : h.kings.includes(trump) ? '5S' : '5H';
+  const bwTrump = ctx.partnerLastCall === '4N' ? ctx.partnerLast?.trump : undefined;
+  if (bwTrump) {
+    const kc = h.aces.length + (h.kings.includes(bwTrump) ? 1 : 0);
+    const resp = kc === 0 || kc === 3 ? '5C' : kc === 1 || kc === 4 ? '5D' : h.kings.includes(bwTrump) ? '5S' : '5H';
     if (isLegal(a, resp)) return bid(resp, 'Svar på Blackwood', `Du har ${kc} nøkkelkort (ess og trumfkonge).`);
   }
+  // Svar på kvantitativ 4NT: si ja med maksimum
+  if (ctx.partnerLastCall === '4N' && !bwTrump && ctx.partnerLast?.invite) {
+    const mid = (ctx.me.hpMin + Math.min(ctx.me.hpMax, ctx.me.hpMin + 6)) / 2;
+    if (h.hp + h.lp >= mid && legalOr(a, '6N')) return bid('6N', 'Takker ja: lilleslem i grand', `Du har den øvre delen av det du har vist (${h.hp} hp${h.lp ? ' og en lang farge' : ''}).`);
+    return pass('Takker nei: du har minimum av det du har vist.');
+  }
   // Etter eget Blackwood
-  if (ctx.myLastCall === '4N' && trump && ctx.partnerLastCall && isBid(ctx.partnerLastCall) && level(ctx.partnerLastCall) === 5) {
+  if (ctx.myLastCall === '4N' && ctx.myLast?.trump && trump && ctx.partnerLastCall && isBid(ctx.partnerLastCall) && level(ctx.partnerLastCall) === 5) {
     const mine = h.aces.length + (h.kings.includes(trump) ? 1 : 0);
     const r = strain(ctx.partnerLastCall);
     const opts = r === 'C' ? [0, 3] : r === 'D' ? [1, 4] : [2];
@@ -257,9 +272,24 @@ function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
   }
   const gameCall = trump && isMajor(trump) ? makeBid(4, trump) : trump && h.len[trump] + p.len[trump] >= 9 && !h.balanced ? makeBid(5, trump) : '3N';
   const inGame = ourContract && bidRank(ourContract) >= bidRank(gameCall);
-  if (total >= 33 && trump && legalOr(a, '4N') && !(ctx.myLastCall === '4N'))
-    return bid('4N', 'Blackwood: spør etter ess', `${ptsText} Slem kan være mulig – spør etter nøkkelkort først.`);
-  if (total >= 33 && !trump && legalOr(a, '6N')) return bid('6N', 'Lilleslem i grand', ptsText);
+  // Slem: regn med makkers minimum (sikker slem) og maksimum (invitt)
+  const majorFit = trump && isMajor(trump) ? trump : undefined;
+  const extra = majorFit ? h.lp : 0;
+  const minTotal = h.hp + p.hpMin + extra;
+  const maxTotal = h.hp + Math.min(p.hpMax, p.hpMin + 6) + extra;
+  const slamText = `Dere har ${minTotal === maxTotal ? minTotal : `${minTotal}–${maxTotal}`} poeng til sammen.`;
+  const inSlam = ourContract && level(ourContract) >= 6;
+  if (majorFit && !inSlam && (minTotal >= 33 || total >= 33)) {
+    if (agreedTrump(ctx) && legalOr(a, '4N') && ctx.myLastCall !== '4N')
+      return bid('4N', 'Blackwood: spør etter ess', `${slamText} Slem kan være mulig – spør etter nøkkelkort først.`);
+    if (minTotal >= 33 && legalOr(a, makeBid(6, majorFit))) return bid(makeBid(6, majorFit), `Lilleslem i ${SUIT_NAME[majorFit]}`, slamText);
+  }
+  if (!majorFit && !inSlam) {
+    if (minTotal >= 37 && legalOr(a, '7N')) return bid('7N', 'Storeslem i grand', slamText);
+    if (minTotal >= 33 && legalOr(a, '6N')) return bid('6N', 'Lilleslem i grand', slamText);
+    if (maxTotal >= 33 && legalOr(a, '4N') && ctx.myLastCall !== '4N' && ctx.partnerLastCall !== '4N')
+      return bid('4N', 'Invitt til slem (kvantitativ 4NT)', `${slamText} Makker melder 6NT med maksimum.`);
+  }
   if (total >= 25 && !inGame && legalOr(a, gameCall))
     return bid(gameCall, `Utgang i ${trump && gameCall !== '3N' ? SUIT_NAME[trump] : 'grand'}`, `${ptsText} Det holder til utgang.`);
   const iInvited = !!ctx.myLast?.invite;

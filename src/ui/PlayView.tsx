@@ -77,7 +77,7 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction }:
 
   return (
     <section className="view" id="v-play">
-      <CardTable zoom={zoom} p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hint} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined}>
+      <CardTable zoom={zoom} turn={over || waiting ? null : seat} p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hint} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined}>
         {showInfo && <div className="sheet" style={{ bottom: 'calc(var(--ch) + 40px)' }}><TableInfo auction={auction} p={p} onClose={() => setShowInfo(false)} /></div>}
       </CardTable>
       <div className="playbar">

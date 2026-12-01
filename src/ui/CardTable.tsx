@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { type Card, type Seat, type Suit, SEAT_NAME, SUIT_NAME, SUIT_SYMBOL, isRed, rankLabel } from '../engine/cards';
+import { type Card, type Seat, type Suit, SEAT_NAME, SUIT_NAME, SUIT_SYMBOL, isRed, partnerOf, rankLabel } from '../engine/cards';
 import { type PlayState, tricks } from '../play/game';
 import { sameCard } from '../play/pbn';
 
@@ -18,6 +18,8 @@ interface Props {
   onTap?: () => void;
   /** To trykk: først forstørres fargen, så velger du kortet. */
   zoom?: boolean;
+  /** Hvem som skal spille nå (vises tydelig ved hånden). */
+  turn?: Seat | null;
   children?: ReactNode;
 }
 
@@ -25,7 +27,7 @@ const SEATS: Seat[] = ['N', 'E', 'S', 'W'];
 const key = (s: Seat, c: Card) => `${s}${c.suit}${c.rank}`;
 
 /** Filtbordet med alle 52 kort. Kortene glir fra hånden til midten og samles inn av vinneren. */
-export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPlay, onTap, zoom = false, children }: Props) {
+export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPlay, onTap, zoom = false, turn = null, children }: Props) {
   const felt = useRef<HTMLDivElement>(null);
   const els = useRef(new Map<string, HTMLDivElement>());
   const [size, setSize] = useState({ W: 0, H: 0 });
@@ -142,8 +144,20 @@ export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPl
             );
           }),
         )}
-        <div className="seat" style={{ left: 12, top: 'calc(50% - 96px)' }}>{SEAT_NAME.W}</div>
-        <div className="seat" style={{ right: 12, top: 'calc(50% - 96px)' }}>{SEAT_NAME.E}</div>
+        {(['N', 'E', 'S', 'W'] as Seat[]).map((s) => {
+          const dummy = s === partnerOf(p.declarer) && faceUp.includes(s) ? ' (blindemann)' : '';
+          const text = s === 'S' ? `Syd · deg${dummy}` : `${SEAT_NAME[s]}${dummy}`;
+          const pos: React.CSSProperties =
+            s === 'W' ? { left: 12, top: 'calc(50% - 96px)' }
+            : s === 'E' ? { right: 12, top: 'calc(50% - 96px)' }
+            : s === 'N' ? { left: '50%', top: 'calc(var(--bh) + 16px)', transform: 'translateX(-50%)' }
+            : { left: '50%', bottom: 'calc(var(--ch) + 18px)', transform: 'translateX(-50%)' };
+          return (
+            <div key={s} className={`seat${turn === s ? ' turn' : ''}`} style={pos}>
+              {turn === s && (s === 'N' || s === 'S') && active === s ? `Din tur: ${text}` : text}
+            </div>
+          );
+        })}
         {children}
         {zoomCards.length > 0 && active && (
           <div className="zoom" onClick={(e) => { e.stopPropagation(); setFocus(null); }}>
