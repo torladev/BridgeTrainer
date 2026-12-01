@@ -304,3 +304,9 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .sbstate.bad { color: var(--bad); }
 .tl .unlucky { background: light-dark(#e3e0d8, #33403a); color: var(--muted); border: 2px dashed var(--muted); }
 .tl .safer { border: 2px solid #3d7fb8; color: #3d7fb8; }
+
+/* Forslag til spill */
+.sugg { margin: 8px 0 4px; background: light-dark(#eef5f0, #1d3428); border-left: 4px solid var(--ok); border-radius: 8px; padding: 8px 10px; }
+.sugg-t { margin: 0 0 4px; font-weight: 700; font-size: 14px; }
+.sugg ol { margin: 0; padding-left: 20px; font-size: 14px; }
+.sugg li { margin-bottom: 3px; }

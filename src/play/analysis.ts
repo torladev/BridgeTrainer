@@ -127,6 +127,10 @@ export interface PlayNote {
   best: Card[];
   /** Sammenligning over tilfeldige fordelinger av motspillernes kort (det spillefører ikke ser). */
   mc?: SampleResult;
+  /** Fortsettelsene med perfekt spill: med kortet du spilte, og med det bedre kortet. */
+  lines?: { yours: Line; better: Line };
+  /** Gjenkjent feiltype. */
+  pattern?: { kind: 'entry'; stranded: Card; hand: Seat };
 }
 
 export interface SampleResult {
@@ -329,6 +333,70 @@ export async function findSaferPlays(p: PlayState, samples = 20): Promise<SaferP
   return out;
 }
 
+/** Kjenner igjen «innkomst brukt for tidlig»: med det bedre kortet vinner et godt kort hos samme hånd et stikk,
+ *  men med kortet du spilte blir det stående uten innkomst og må kastes. */
+function detectPattern(p: PlayState, n: PlayNote): PlayNote['pattern'] {
+  if (!n.lines) return undefined;
+  const start = Math.floor(n.index / 4) * 4;
+  const groups = (line: Line) => {
+    const seq = [...p.plays.slice(start, n.index), ...line.plays];
+    const out: PlayedCard[][] = [];
+    for (let i = 0; i + 4 <= seq.length; i += 4) out.push(seq.slice(i, i + 4));
+    return out;
+  };
+  const same = (a: Card, b: Card) => a.suit === b.suit && a.rank === b.rank;
+  // Kort hos samme hånd som vinner et stikk i den bedre fortsettelsen
+  const winners: Card[] = [];
+  for (const t of groups(n.lines.better)) {
+    const w = t.find((x) => x.seat === trickWinnerOf(t, p.trump));
+    if (w && w.seat === n.seat) winners.push(w.card);
+  }
+  // …men kastes (ikke følger farge) i din fortsettelse
+  for (const t of groups(n.lines.yours)) {
+    const led = t[0].card.suit;
+    for (const x of t) {
+      if (x.seat !== n.seat || x.card.suit === led) continue;
+      const c = winners.find((w) => same(w, x.card));
+      if (c && !same(c, n.card)) return { kind: 'entry', stranded: c, hand: n.seat };
+    }
+  }
+  return undefined;
+}
+
+function trickWinnerOf(t: PlayedCard[], trump: Strain): Seat {
+  let best = t[0];
+  for (const c of t.slice(1)) {
+    const b = best.card;
+    if ((c.card.suit === b.suit && c.card.rank > b.rank) || (c.card.suit === trump && b.suit !== trump)) best = c;
+  }
+  return best.seat;
+}
+
+/** Forslag til spill i ord, fra den bedre fortsettelsen (bare Nord/Syds kort). */
+export function suggestion(p: PlayState, n: PlayNote, maxTricks = 4): string[] {
+  if (!n.lines) return [];
+  const start = Math.floor(n.index / 4) * 4;
+  const seq = [...p.plays.slice(start, n.index), ...n.lines.better.plays];
+  const out: string[] = [];
+  for (let i = 0; i + 4 <= seq.length && out.length < maxTricks; i += 4) {
+    const t = seq.slice(i, i + 4);
+    const w = trickWinnerOf(t, p.trump);
+    const words: string[] = [];
+    t.forEach((x, k) => {
+      if (x.seat === 'E' || x.seat === 'W') {
+        if (k === 0) words.push(`${x.seat === 'E' ? 'Øst' : 'Vest'} spiller ut`);
+        return;
+      }
+      const who = x.seat === 'S' ? 'du' : 'Nord';
+      words.push(k === 0 ? `${who === 'du' ? 'Du' : 'Nord'} spiller ${cardText(x.card)}` : `${who} legger ${cardText(x.card)}`);
+    });
+    const win = t.find((x) => x.seat === w)!;
+    const result = w === 'N' || w === 'S' ? `${cardText(win.card)} vinner` : `${w === 'E' ? 'Øst' : 'Vest'} vinner`;
+    out.push(`Stikk ${start / 4 + i / 4 + 1}: ${words.join(', ')} – ${result}.`);
+  }
+  return out;
+}
+
 export async function analyse(p: PlayState): Promise<PlayAnalysis> {
   const leader = openingLeader(p);
   const start = ddsPosition(p.deal, p.trump, leader, [], leader);
@@ -347,7 +415,14 @@ export async function analyse(p: PlayState): Promise<PlayAnalysis> {
         best = await bestCards(sub);
       }
       const note: PlayNote = { index: i, seat, card, before, after, best };
-      if (ns && best.length) note.mc = await compareOverLayouts(p, i, card, best[best.length - 1]);
+      if (ns && best.length) {
+        const alt = best[best.length - 1];
+        note.mc = await compareOverLayouts(p, i, card, alt);
+        if (!unlucky(note)) {
+          note.lines = { yours: await bestLine(p, i, card), better: await bestLine(p, i, alt) };
+          note.pattern = detectPattern(p, note);
+        }
+      }
       notes.push(note);
     }
   }
@@ -384,6 +459,13 @@ export function explainNote(p: PlayState, n: PlayNote, notes: PlayNote[] = []): 
     const ok = n.mc.same + n.mc.better;
     return `Rimelig spill – uflaks med fordelingen. ${cardText(n.card)} kostet et stikk akkurat her, fordi analysen ser alle kortene (${best} var bedre med denne fordelingen). ` +
       `Men i ${ok} av ${n.mc.n} tilfeldige fordelinger av motspillernes kort ga ${cardText(n.card)} like mange eller flere stikk, så det var et fornuftig valg.`;
+  }
+  if (n.pattern?.kind === 'entry') {
+    const hand = n.pattern.hand === 'N' ? 'Nord' : 'deg';
+    const handTo = n.pattern.hand === 'N' ? 'blindemann (Nord)' : 'hånden din';
+    const first = [...n.best].reverse().find((c) => !(c.suit === n.pattern!.stranded.suit && c.rank === n.pattern!.stranded.rank)) ?? n.best[0];
+    return `Du brukte ${cardText(n.card)} – innkomsten til ${handTo} – for tidlig. Da ble ${cardText(n.pattern.stranded)} stående hos ${hand} uten noen vei tilbake, ` +
+      `og måtte kastes. Spill heller ${cardText(first)} først og ta stikkene i den andre hånden, og bruk ${cardText(n.card)} senere for å komme over og ta ${cardText(n.pattern.stranded)}.`;
   }
   const back = recoveredBy(n, notes);
   const full = tricks({ ...p, plays: p.plays.slice(0, Math.floor(n.index / 4) * 4 + 4) }).completed;
