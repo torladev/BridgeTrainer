@@ -109,3 +109,20 @@ E K D Kn 10 – f.eks. E Kn 10 x x x) og **2♦ Multi når fargen er svakere**.
 - 1NT-innmelding: 15–18 hp, balansert med stopp i åpningsfargen.
 
 Kan endres hvis du finner flere innstillinger i Funbridge.
+
+---
+
+## 7. Valg i appen
+
+Under **Innstillinger** kan du endre noen avtaler. Standard er oppsettet over.
+
+| Valg | Standard | Alternativ |
+|---|---|---|
+| Åpning med 11 hp | 11 hp med god fordeling (14 poeng eller regelen om 20) | Minst 12 hp |
+| Multi 2♦ | På | Av: 2♦ er svak åpning med 6 ruter, og 2♥/2♠ krever ikke god farge |
+| Overføringer til minor etter 1NT | På (2♠ → 3♣, 2NT → 3♦) | Av: 2NT er invitt med 8–9 hp |
+| Smolen | På | Av: med 5-4 i major brukes overføring |
+| Svar på 2♣ | Ess-svar | 2♦ venter, naturlig med 8+ hp og god femkortsfarge |
+| Blackwood | 30/41 | 14/30 |
+
+Valgene gjelder dine bud, robotenes bud og forklaringene.

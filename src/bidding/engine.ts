@@ -27,6 +27,7 @@ import {
   bidRank,
 } from '../engine/auction';
 import { type Ctx, type Knowledge, type Shows, rulesFor } from './system';
+import { cfg, configVersion } from './config';
 
 export interface Explanation {
   call: Call;
@@ -64,7 +65,7 @@ function merge(k: Knowledge, s: Shows) {
 }
 
 const cache = new Map<string, Explanation>();
-const keyOf = (a: Auction, i: number) => `${a.dealer}|${a.calls.slice(0, i + 1).join(',')}`;
+const keyOf = (a: Auction, i: number) => `${configVersion()}|${a.dealer}|${a.calls.slice(0, i + 1).join(',')}`;
 
 /** Bygger situasjonen for den som skal melde bud nummer `upto`. */
 export function buildCtx(a: Auction, upto: number): Ctx & { contested: boolean } {
@@ -157,15 +158,17 @@ function naturalExplain(call: Call, ctx: Ctx, a: Auction, i: number): Explanatio
     return {
       call,
       meaning: 'Blackwood: spør etter ess',
-      detail: 'Svar (30/41): 5♣ = 0 eller 3, 5♦ = 1 eller 4, 5♥ = 2 uten trumfkonge, 5♠ = 2 med trumfkonge.',
+      detail: cfg.blackwood === '3041'
+        ? 'Svar (30/41): 5♣ = 0 eller 3, 5♦ = 1 eller 4, 5♥ = 2 uten trumfkonge, 5♠ = 2 med trumfkonge.'
+        : 'Svar (14/30): 5♣ = 1 eller 4, 5♦ = 0 eller 3, 5♥ = 2 uten trumfkonge, 5♠ = 2 med trumfkonge.',
       shows: { hp: [15, 37], trump },
       system: true,
     };
   const prev = i > 0 ? a.calls[i - 2] : undefined; // makkers forrige bud
   if (prev === '4N' && lvl === 5 && s !== 'N' && trump) {
     const m: Record<string, string> = {
-      C: '0 eller 3 ess/nøkkelkort',
-      D: '1 eller 4 ess/nøkkelkort',
+      C: cfg.blackwood === '3041' ? '0 eller 3 ess/nøkkelkort' : '1 eller 4 ess/nøkkelkort',
+      D: cfg.blackwood === '3041' ? '1 eller 4 ess/nøkkelkort' : '0 eller 3 ess/nøkkelkort',
       H: '2 nøkkelkort uten trumfkongen',
       S: '2 nøkkelkort med trumfkongen',
     };
@@ -240,7 +243,9 @@ function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
   const bwTrump = ctx.partnerLastCall === '4N' ? ctx.partnerLast?.trump : undefined;
   if (bwTrump) {
     const kc = h.aces.length + (h.kings.includes(bwTrump) ? 1 : 0);
-    const resp = kc === 0 || kc === 3 ? '5C' : kc === 1 || kc === 4 ? '5D' : h.kings.includes(bwTrump) ? '5S' : '5H';
+    const zero3 = cfg.blackwood === '3041' ? '5C' : '5D';
+    const one4 = cfg.blackwood === '3041' ? '5D' : '5C';
+    const resp = kc === 0 || kc === 3 ? zero3 : kc === 1 || kc === 4 ? one4 : h.kings.includes(bwTrump) ? '5S' : '5H';
     if (isLegal(a, resp)) return bid(resp, 'Svar på Blackwood', `Du har ${kc} nøkkelkort (ess og trumfkonge).`);
   }
   // Svar på kvantitativ 4NT: si ja med maksimum
@@ -253,7 +258,8 @@ function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
   if (ctx.myLastCall === '4N' && ctx.myLast?.trump && trump && ctx.partnerLastCall && isBid(ctx.partnerLastCall) && level(ctx.partnerLastCall) === 5) {
     const mine = h.aces.length + (h.kings.includes(trump) ? 1 : 0);
     const r = strain(ctx.partnerLastCall);
-    const opts = r === 'C' ? [0, 3] : r === 'D' ? [1, 4] : [2];
+    const zeroSuit = cfg.blackwood === '3041' ? 'C' : 'D';
+    const opts = r === zeroSuit ? [0, 3] : r === 'C' || r === 'D' ? [1, 4] : [2];
     const theirs = opts.find((n) => n + mine <= 5) ?? opts[0];
     const missing = 5 - mine - theirs;
     const slam = legalOr(a, makeBid(6, trump));

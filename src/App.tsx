@@ -24,8 +24,12 @@ import { PUZZLES, type Puzzle } from './content/puzzles';
 import { LeadView } from './ui/LeadView';
 import { LessonList, LessonView } from './ui/Lessons';
 import { LESSONS, type Lesson } from './content/lessons';
+import { SettingsView } from './ui/SettingsView';
+import { DEFAULT_CONFIG, type SystemConfig, cfg, setConfig } from './bidding/config';
 
-type View = 'home' | 'bid' | 'play' | 'review' | 'history' | 'puzzles' | 'puzzle' | 'leads' | 'lessons' | 'lesson';
+const currentConfig = (): SystemConfig => ({ ...cfg });
+
+type View = 'home' | 'bid' | 'play' | 'review' | 'history' | 'puzzles' | 'puzzle' | 'leads' | 'lessons' | 'lesson' | 'settings';
 type Info = { kind: 'call' | 'verdict'; index: number } | null;
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Ikke helt' } as const;
 
@@ -36,7 +40,10 @@ export default function App() {
   const [anim, setAnim] = useState({ from: 0, base: 1300 });
   const [selected, setSelected] = useState<Call | null>(null);
   const [info, setInfo] = useState<Info>(null);
-  const [settings, setSettings] = usePersisted<Settings>('bt-settings', { help: true, showHp: true, zoom: true, puzzleInstant: true });
+  const [settings, setSettings] = usePersisted<Settings>('bt-settings', { help: true, showHp: true, zoom: true, puzzleInstant: true, defenders: 'middels' });
+  const [system, setSystem] = usePersisted<SystemConfig>('bt-system', { ...DEFAULT_CONFIG });
+  // Budsystemet må være satt før noe bud regnes ut
+  if (JSON.stringify(system) !== JSON.stringify(currentConfig())) setConfig(system);
   const [progress, setProgress] = usePersisted<Progress>('bt-progress', {});
   const timer = useRef<number>();
   const [play, setPlay] = useState<PlayState | null>(null);
@@ -262,8 +269,6 @@ export default function App() {
         {view === 'home' && (
           <Home
             progress={progress}
-            settings={settings}
-            onSettings={setSettings}
             onStart={start}
             games={games.length}
             onHistory={() => setView('history')}
@@ -274,6 +279,7 @@ export default function App() {
           />
         )}
         {view === 'history' && <History games={games} onOpen={openGame} onClear={() => setGames([])} />}
+        {view === 'settings' && <SettingsView settings={settings} onSettings={setSettings} system={system} onSystem={(c) => { setConfig(c); setSystem(c); }} />}
         {view === 'puzzles' && <PuzzleList progress={puzzleProgress} onOpen={openPuzzle} />}
         {view === 'puzzle' && puzzle && (() => {
           const i = PUZZLES.findIndex((x) => x.id === puzzle.id);
@@ -315,7 +321,7 @@ export default function App() {
         {view === 'play' && session && contract(session.auction) && (() => {
           const c = contract(session.auction)!;
           const initial: PlayState = { deal: session.deal, trump: c.call[1] as Strain, declarer: c.declarer, plays: [] };
-          return <PlayView key={playKey} initial={initial} help={settings.help} contractCall={c.call} onDone={finishPlay} zoom={settings.zoom} auction={session.auction} />;
+          return <PlayView key={playKey} initial={initial} help={settings.help} contractCall={c.call} onDone={finishPlay} zoom={settings.zoom} auction={session.auction} defenders={settings.defenders} />;
         })()}
         {view === 'review' && session && (
           <Review session={session} play={play} analysis={analysis} onNew={() => start(session.theme)} onReplay={() => begin(replay(session))} onPlay={startPlay} onShare={shareCurrent} shareMsg={shareMsg} />

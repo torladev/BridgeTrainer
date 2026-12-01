@@ -3,6 +3,8 @@ import { type Hand, type Suit, handInfo } from '../engine/cards';
 import { type Auction, isFinished, toAct, contract } from '../engine/auction';
 import { chooseCall, evaluateCall, explainCall } from './engine';
 import { THEMES, newSession } from './practice';
+import { DEFAULT_CONFIG, setConfig } from './config';
+import { afterEach } from 'vitest';
 
 /** 'AQ85.KJ4.76.QT93' = spar.hjerter.ruter.kløver */
 function hand(s: string): Hand {
@@ -101,5 +103,45 @@ describe('robotbudgivning', () => {
         if (c) expect(['N', 'S']).toContain(c.declarer);
       }
     }
+  });
+});
+
+describe('valg i budsystemet', () => {
+  afterEach(() => setConfig(DEFAULT_CONFIG));
+
+  it('åpningskrav 12 hp: 11 hp med god fordeling passer', () => {
+    expect(open('9.A96.Q743.AJT32')).toBe('1C');
+    setConfig({ minOpen: '12' });
+    expect(open('9.A96.Q743.AJT32')).toBe('P');
+  });
+  it('Multi av: svak 2♦ i ruter, og svak 2♥ uten krav til fargekvalitet', () => {
+    setConfig({ multi: false });
+    expect(open('85.93.KQJ943.762')).toBe('2D');
+    expect(open('85.QT9843.K62.93')).toBe('2H');
+    expect(explainCall({ dealer: 'S', calls: ['2D'] }, 0).meaning).toContain('6 ruter');
+  });
+  it('uten overføringer til minor er 2NT invitt', () => {
+    expect(respond('1N', 'K85.Q42.K762.T93')).toBe('2C');
+    setConfig({ minorTransfers: false });
+    expect(respond('1N', 'K85.Q42.K762.T93')).toBe('2N');
+    expect(explainCall({ dealer: 'N', calls: ['1N', 'P', '2N'] }, 2).meaning).toContain('Invitt');
+  });
+  it('uten Smolen brukes overføring med 5-4 i major', () => {
+    setConfig({ smolen: false });
+    expect(respond('1N', 'AQ85.KJ943.76.T9')).toBe('2D');
+  });
+  it('2♦ venter som svar på 2♣', () => {
+    setConfig({ twoClubResponses: 'vent' });
+    expect(respond('2C', '852.A43.7652.T93')).toBe('2D');
+    expect(respond('2C', '85.AKJ43.765.T93')).toBe('2H');
+  });
+  it('Blackwood 14/30 bytter 5♣ og 5♦', () => {
+    const a: Auction = { dealer: 'N', calls: ['1S', 'P', '3S', 'P', '4N', 'P'] };
+    expect(chooseCall(a, hand('KJ85.A43.765.T93')).call).toBe('5S'); // ♥E og trumfkongen: 2 med trumfkonge
+    setConfig({ blackwood: '1430' });
+    const one = hand('QJ85.A43.765.T93'); // ett nøkkelkort
+    expect(chooseCall(a, one).call).toBe('5C');
+    setConfig({ blackwood: '3041' });
+    expect(chooseCall(a, one).call).toBe('5D');
   });
 });
