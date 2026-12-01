@@ -5,6 +5,7 @@ import { bestCards, cardText, ddTotal } from '../play/analysis';
 import { parseDealPbn } from '../play/pbnExport';
 import { type Puzzle, puzzleTrump } from '../content/puzzles';
 import { CardTable } from './CardTable';
+import { Scoreboard } from './Scoreboard';
 import { TableInfo } from './TableInfo';
 import { BidText } from './Bid';
 
@@ -181,7 +182,7 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom }: Props) {
       <div className="playbar">
         <div className="pinfo">
           <span className="pcontract"><BidText call={puzzle.contract} /> {SEAT_NAME[puzzle.declarer]}</span>
-          <span>Dere {ns} av {need}</span>
+          <Scoreboard ns={ns} ew={t.completed.length - ns} need={need} />
         </div>
         <p className="pstatus">
           {auto && waiting && phase === 'play' ? 'Trykk på bordet for neste stikk' : phase === 'checking' ? 'Sjekker …' : userTurn ? `Din tur: spill fra ${SEAT_NAME[seat]}${seat === 'N' ? ' (blindemann)' : ''}` : phase === 'play' ? `${SEAT_NAME[seat]} tenker …` : puzzle.technique}
