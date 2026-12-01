@@ -36,6 +36,8 @@ describe('åpningsbud', () => {
     ['Q85.J94.K762.Q93', 'P'], // 8 hp
     ['8.KQT9843.762.93', '3H'], // sperre
     ['AJT874..JT2.A832', '2S'], // svak 2: tre av de fem høyeste er «god farge»
+    ['9.A96.Q743.AJT32', '1C'], // 11 hp, 5-4-3-1: regelen om 20 gir åpning
+    ['Q9.A96.J743.KJ32', 'P'], // 11 hp, 4-4-3-2 uten lengde: pass (11 + 4 + 4 = 19)
   ])('%s → %s', (h, call) => expect(open(h)).toBe(call));
 });
 
