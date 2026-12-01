@@ -41,6 +41,20 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction, d
     setP((old) => ({ ...old, plays: [...old.plays, { seat: s, card }] }));
   };
 
+  // Angre: ta tilbake ditt siste kort (og robotenes kort etter det)
+  const lastMine = (() => {
+    for (let i = p.plays.length - 1; i >= 0; i--) if (p.plays[i].seat === 'N' || p.plays[i].seat === 'S') return i;
+    return -1;
+  })();
+  const undo = () => {
+    if (lastMine < 0) return;
+    const back = { ...p, plays: p.plays.slice(0, lastMine) };
+    setP(back);
+    setCollected(tricks(back).completed.length);
+    setHint([]);
+    setAuto(false);
+  };
+
   // Samle inn stikket etter en kort pause. Når appen spiller for deg, venter den på at du trykker.
   useEffect(() => {
     if (!waiting || auto) return;
@@ -99,6 +113,7 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction, d
             <button className="btn brass" onClick={() => onDone(p)}>Se gjennomgang</button>
           ) : null}
           <button className="btn ghost" onClick={() => setShowInfo((v) => !v)}>{showInfo ? 'Skjul bud og stikk' : 'Bud og stikk'}</button>
+          {!(over && !waiting) && <button className="btn ghost" disabled={lastMine < 0} onClick={undo} aria-label="Angre siste kort">↶ Angre</button>}
           {over && !waiting ? null : auto ? (
             <>
               <button className="btn brass" disabled={!waiting} onClick={nextTrick}>Neste stikk</button>
