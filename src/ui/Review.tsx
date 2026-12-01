@@ -63,8 +63,9 @@ function Suggestion({ play, note, max = 5 }: { play: PlayState; note: PlayNote; 
   if (!steps.length) return null;
   return (
     <div className="sugg">
-      <p className="sugg-t">Forslag til spill (gir {note.lines!.better.ns} stikk mot {note.lines!.yours.ns}):</p>
+      <p className="sugg-t">Forslag til spill – {(() => { const d = note.lines!.better.ns - note.lines!.yours.ns; return d === 1 ? 'ett stikk mer' : `${d} stikk mer`; })()} enn med kortet du spilte:</p>
       <ol>{steps.map((x, i) => <li key={i}>{x.replace(/^Stikk \d+: /, '')}</li>)}</ol>
+      <p className="why" style={{ margin: '4px 0 0' }}>Begge er regnet med perfekt motspill herfra, så det ekstra stikket kan ikke motspillet ta fra deg.</p>
     </div>
   );
 }
