@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { SEAT_NAME } from './engine/cards';
 import { type Call, contract, isFinished, seatAt, toAct } from './engine/auction';
-import { explainCall, explainCandidate } from './bidding/engine';
+import { explainCall, explainCandidate, shownSoFar } from './bidding/engine';
 import { type Session, type ThemeId, THEMES, makeCall, newSession, replay, restoreSession } from './bidding/practice';
 import { Table } from './ui/Table';
 import { AuctionBox } from './ui/AuctionBox';
@@ -190,6 +190,7 @@ export default function App() {
               <>
                 <p className="mean">{e.meaning}</p>
                 <p className="why">{e.detail ?? (e.system ? '' : 'Dette er et vurderingsbud – ingen fast avtale i systemet.')}</p>
+                {shownSoFar(a, a.calls.length) && <p className="why shown">{shownSoFar(a, a.calls.length)}</p>}
               </>
             ) : (
               <p className="mean">Vil du melde dette?</p>
@@ -231,6 +232,7 @@ export default function App() {
           <div>
             <p className="mean">{SEAT_NAME[seat]}: {e.meaning}</p>
             {e.detail && <p className="why">{e.detail}</p>}
+            {shownSoFar(a, info.index) && <p className="why shown">Før budet: {shownSoFar(a, info.index)}</p>}
             <div className="acts"><button className="btn ghost" onClick={() => setInfo(null)}>Lukk</button></div>
           </div>
         </div>

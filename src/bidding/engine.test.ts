@@ -97,7 +97,7 @@ describe('støtte i minor (spill fra mobilen: 16 + 11 hp, ni kløver, ingen stop
   });
   it('2♣ er preferanse med 6–10 hp, og makker inviterer i stedet for å hoppe til utgang', () => {
     const a: Auction = { dealer: 'N', calls: [...base, '2C', 'P'] };
-    expect(explainCall(a, 6).meaning).toContain('Preferanse');
+    expect(explainCall(a, 6).meaning).toContain('Støtte til makkers kløver, 6–10 hp');
     expect(chooseCall(a, N).call).toBe('3C');
     expect(explainCall({ ...a, calls: [...a.calls, '3C'] }, 8).meaning).toContain('Invitt til utgang');
     expect(chooseCall({ dealer: 'N', calls: [...a.calls, '3C', 'P'] }, S).call).toBe('5C');
