@@ -88,6 +88,25 @@ describe('slem', () => {
   });
 });
 
+describe('støtte i minor (spill fra mobilen: 16 + 11 hp, ni kløver, ingen stopp i ruter)', () => {
+  const N = hand('AKJ8.Q5.J4.KQ652');
+  const S = hand('T2.AK62.653.A874');
+  const base = ['1C', 'P', '1H', 'P', '1S', 'P'];
+  it('Syd inviterer med 3♣, ikke 2NT uten stopp i ruter', () => {
+    expect(chooseCall({ dealer: 'N', calls: base }, S).call).toBe('3C');
+  });
+  it('2♣ er preferanse med 6–10 hp, og makker inviterer i stedet for å hoppe til utgang', () => {
+    const a: Auction = { dealer: 'N', calls: [...base, '2C', 'P'] };
+    expect(explainCall(a, 6).meaning).toContain('Preferanse');
+    expect(chooseCall(a, N).call).toBe('3C');
+    expect(explainCall({ ...a, calls: [...a.calls, '3C'] }, 8).meaning).toContain('Invitt til utgang');
+    expect(chooseCall({ dealer: 'N', calls: [...a.calls, '3C', 'P'] }, S).call).toBe('5C');
+  });
+  it('etter 3♣-invitt melder makker 5♣, ikke 3NT', () => {
+    expect(chooseCall({ dealer: 'N', calls: [...base, '3C', 'P'] }, N).call).toBe('5C');
+  });
+});
+
 describe('robotbudgivning', () => {
   it('fullfører budrunder for alle temaer uten feil', () => {
     for (const t of THEMES) {

@@ -38,7 +38,9 @@ export async function bestContract(deal: Deal): Promise<BestContract> {
     const sTricks = row[DDS_SEAT.S];
     return { strain: s, tricks: Math.max(n, sTricks), declarer: (n >= sTricks ? 'N' : 'S') as Seat };
   });
-  return { results, best: pickBest(results) };
+  // Bare kontrakter dere realistisk melder: grand, eller en farge med minst 8 kort sammen
+  const fit = (s: Strain) => s === 'N' || deal.N.filter((c) => c.suit === s).length + deal.S.filter((c) => c.suit === s).length >= 8;
+  return { results, best: pickBest(results.filter((r) => fit(r.strain))) };
 }
 
 /** Poeng for kontrakten med et gitt antall stikk (uten sone, ikke doblet). */
