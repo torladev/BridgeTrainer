@@ -113,6 +113,21 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom, instant }: 
     setCollected(tricks(lastGood).completed.length);
     setPhase('play');
   };
+  // Angre feiltrykk: ta tilbake ditt siste kort (og motspillernes kort etter det)
+  const lastMine = (() => {
+    for (let i = p.plays.length - 1; i >= 1; i--) if (p.plays[i].seat === 'N' || p.plays[i].seat === 'S') return i;
+    return -1;
+  })();
+  const undoLast = () => {
+    if (lastMine < 0) return;
+    const back = { ...p, plays: p.plays.slice(0, lastMine) };
+    setP(back);
+    setCollected(tricks(back).completed.length);
+    setHintCards([]);
+    setAuto(false);
+    setFirstFail((f) => (f && f.index >= lastMine ? null : f));
+    setPhase('play');
+  };
   const restart = () => {
     setP(start());
     setCollected(0);
@@ -241,6 +256,7 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom, instant }: 
         <div className="acts">
           <button className="btn ghost" disabled={phase !== 'play'} onClick={() => setShowHint(true)}>Hint</button>
           <button className="btn ghost" disabled={phase !== 'play'} onClick={() => setShowInfo((v) => !v)}>Siste stikk</button>
+          <button className="btn ghost" disabled={phase !== 'play' || lastMine < 0} onClick={undoLast} aria-label="Angre siste kort">↶ Angre</button>
           <button className="btn ghost" disabled={phase !== 'play'} onClick={() => { setShowSolution(true); setAssisted(true); }}>Løsning</button>
           {auto ? (
             <>
