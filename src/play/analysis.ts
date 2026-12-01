@@ -2,7 +2,7 @@
 import { type Card, type Deal, type Seat, type Strain, type Suit, SUITS_DESC, SUIT_NAME, SUIT_SYMBOL, partnerOf, rankLabel } from '../engine/cards';
 import { DDS_SEAT, DDS_STRAIN, DDS_SUITS, cardPbn, dealPbn, ddsPosition } from './pbn';
 import { analysePlay, ddTable, solveBoard } from './dds';
-import { type PlayState, handOf, isOver, nsTricks, openingLeader, toPlay, tricks } from './game';
+import { type PlayState, handOf, isOver, legalCards, nsTricks, openingLeader, toPlay, tricks } from './game';
 import type { PlayedCard } from './pbn';
 
 export const cardText = (c: Card) => `${SUIT_SYMBOL[c.suit]}${rankLabel(c.rank)}`;
@@ -143,6 +143,8 @@ export interface SampleResult {
 export const unlucky = (n: PlayNote) => !!n.mc && n.mc.avgYours >= n.mc.avgBest - 0.15;
 
 export interface PlayAnalysis {
+  /** Sikrere spill funnet over tilfeldige fordelinger (regnes etter resten av analysen). */
+  safer?: SaferPlay[];
   start: number; // stikk NS kunne ta med beste spill fra start
   after: number[]; // etter hvert kort
   notes: PlayNote[]; // feil (NS) og gaver (motspill)
@@ -212,22 +214,21 @@ function seeded(seed: number) {
   };
 }
 
-/** Sammenligner kortet du spilte med det beste kortet over tilfeldige fordelinger av Øst/Vests ukjente kort.
- *  Bruker det spillefører vet: kortene som er spilt, og hvem som har vist renons i en farge. */
-export async function compareOverLayouts(p: PlayState, index: number, yours: Card, best: Card, samples = 20): Promise<SampleResult> {
+/** Tilfeldige fordelinger av Øst/Vests ukjente kort, slik spillefører ser det før kort nr. `index`:
+ *  kortene som er spilt er kjent, og vist renons respekteres. Fast startverdi gir samme svar hver gang. */
+export function sampleDeals(p: PlayState, index: number, samples = 20) {
   const sub: PlayState = { ...p, plays: p.plays.slice(0, index) };
-  const seat = p.plays[index].seat;
   const unseen = [...handOf(sub, 'E'), ...handOf(sub, 'W')];
   const eCount = handOf(sub, 'E').length;
-  // Renons vist tidligere i spillet
   const voids: Record<'E' | 'W', Set<Suit>> = { E: new Set(), W: new Set() };
-  for (const t of tricks(sub).completed.concat(tricks(sub).current.length ? [{ cards: tricks(sub).current, winner: 'N' as Seat }] : [])) {
-    const led = t.cards[0].card.suit;
-    for (const x of t.cards) if ((x.seat === 'E' || x.seat === 'W') && x.card.suit !== led) voids[x.seat].add(led);
+  const t = tricks(sub);
+  for (const trick of [...t.completed.map((x) => x.cards), ...(t.current.length ? [t.current] : [])]) {
+    const led = trick[0].card.suit;
+    for (const x of trick) if ((x.seat === 'E' || x.seat === 'W') && x.card.suit !== led) voids[x.seat].add(led);
   }
   const playedBy = (s: Seat) => sub.plays.filter((x) => x.seat === s).map((x) => x.card);
   const rnd = seeded(index * 7919 + 17);
-  const res: SampleResult = { n: 0, worse: 0, same: 0, better: 0, avgYours: 0, avgBest: 0 };
+  const deals: Deal[] = [];
   for (let k = 0; k < samples; k++) {
     let e: Card[] = [];
     let w: Card[] = [];
@@ -241,7 +242,17 @@ export async function compareOverLayouts(p: PlayState, index: number, yours: Car
       w = pool.slice(eCount);
       if (!e.some((c) => voids.E.has(c.suit)) && !w.some((c) => voids.W.has(c.suit))) break;
     }
-    const deal = { ...p.deal, E: [...playedBy('E'), ...e], W: [...playedBy('W'), ...w] };
+    deals.push({ ...p.deal, E: [...playedBy('E'), ...e], W: [...playedBy('W'), ...w] });
+  }
+  return { sub, deals };
+}
+
+/** Sammenligner kortet du spilte med det beste kortet over tilfeldige fordelinger av Øst/Vests ukjente kort. */
+export async function compareOverLayouts(p: PlayState, index: number, yours: Card, best: Card, samples = 20): Promise<SampleResult> {
+  const { sub, deals } = sampleDeals(p, index, samples);
+  const seat = p.plays[index].seat;
+  const res: SampleResult = { n: 0, worse: 0, same: 0, better: 0, avgYours: 0, avgBest: 0 };
+  for (const deal of deals) {
     const a = await ddTotal({ ...sub, deal, plays: [...sub.plays, { seat, card: yours }] });
     const b = await ddTotal({ ...sub, deal, plays: [...sub.plays, { seat, card: best }] });
     res.n++;
@@ -254,6 +265,68 @@ export async function compareOverLayouts(p: PlayState, index: number, yours: Car
   res.avgYours /= res.n;
   res.avgBest /= res.n;
   return res;
+}
+
+export interface SaferPlay {
+  index: number;
+  seat: Seat;
+  card: Card;
+  alt: Card;
+  n: number;
+  /** Fordelinger der alternativet ga flere / færre stikk enn kortet du spilte. */
+  better: number;
+  worse: number;
+  gain: number; // gjennomsnittlig gevinst i stikk
+  /** Aldri dårligere og noen ganger bedre i fordelingene vi prøvde. */
+  guaranteed: boolean;
+}
+
+const ckey = (c: Card) => `${c.suit}${c.rank}`;
+
+/** Leter etter kort som ville gitt flere stikk uansett fordeling (sikkerhetsspill), eller klart bedre sjanser.
+ *  For hver beslutning hos Nord/Syd regnes alle lovlige kort i 20 tilfeldige fordelinger med ett DDS-kall per fordeling. */
+export async function findSaferPlays(p: PlayState, samples = 20): Promise<SaferPlay[]> {
+  const out: SaferPlay[] = [];
+  for (let i = 0; i < p.plays.length; i++) {
+    const { seat, card } = p.plays[i];
+    if (seat !== 'N' && seat !== 'S') continue;
+    const before: PlayState = { ...p, plays: p.plays.slice(0, i) };
+    const legal = legalCards(before, seat);
+    if (legal.length < 2) continue;
+    const { sub, deals } = sampleDeals(p, i, samples);
+    const scores = new Map<string, number[]>();
+    for (const deal of deals) {
+      const ft = await solveBoard(ddsPosition(deal, p.trump, openingLeader(p), sub.plays, tricks(sub).leader));
+      for (const x of expand(ft)) {
+        const k = ckey(x.card);
+        if (!scores.has(k)) scores.set(k, []);
+        scores.get(k)!.push(x.score);
+      }
+    }
+    const mine = scores.get(ckey(card));
+    if (!mine) continue;
+    let best: SaferPlay | null = null;
+    for (const alt of legal) {
+      if (alt.suit === card.suit && alt.rank === card.rank) continue;
+      const theirs = scores.get(ckey(alt));
+      if (!theirs) continue;
+      let better = 0;
+      let worse = 0;
+      let gain = 0;
+      theirs.forEach((v, k) => {
+        if (v > mine[k]) better++;
+        else if (v < mine[k]) worse++;
+        gain += v - mine[k];
+      });
+      gain /= theirs.length;
+      const guaranteed = worse === 0 && better > 0;
+      const cand: SaferPlay = { index: i, seat, card, alt, n: theirs.length, better, worse, gain, guaranteed };
+      const rank = (x: SaferPlay) => (x.guaranteed ? 100 : 0) + x.better + x.gain;
+      if (!best || rank(cand) > rank(best)) best = cand;
+    }
+    if (best && (best.guaranteed || (best.gain >= 0.25 && best.better >= 6))) out.push(best);
+  }
+  return out;
 }
 
 export async function analyse(p: PlayState): Promise<PlayAnalysis> {
@@ -321,4 +394,13 @@ export function explainNote(p: PlayState, n: PlayNote, notes: PlayNote[] = []): 
     return `${wonText}${cardText(n.card)} ville kostet ${cost} senere mot beste motspill. Motspillet gjorde selv en feil i stikk ${Math.floor(back.index / 4) + 1} og ga det tilbake. Tryggere: ${best}.${tip}`;
   const mcText = n.mc && n.mc.worse > 0 ? ` I ${n.mc.worse} av ${n.mc.n} tilfeldige fordelinger av motspillernes kort var ${best.split(' eller ')[0]} bedre, så det var en reell feil.` : '';
   return `${wonText}${cardText(n.card)} kostet ${cost} ${trickWon ? 'senere i spillet' : ''}. Bedre: ${best}.${tip}${mcText}`.replace(' .', '.');
+}
+
+/** Tekst for et sikrere spill. */
+export function explainSafer(x: SaferPlay): string {
+  const yours = cardText(x.card);
+  const alt = cardText(x.alt);
+  if (x.guaranteed)
+    return `Sikrere spill: ${alt} i stedet for ${yours} ga minst like mange stikk i alle ${x.n} fordelingene vi prøvde, og flere i ${x.better} av dem.`;
+  return `Bedre sjanse: ${alt} i stedet for ${yours} ga i snitt ${x.gain.toFixed(1).replace('.', ',')} stikk mer (bedre i ${x.better}, dårligere i ${x.worse} av ${x.n} fordelinger).`;
 }
