@@ -34,7 +34,8 @@ export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPl
   const [focus, setFocus] = useState<Suit | null>(null);
   useEffect(() => setFocus(null), [active, p.plays.length]);
   const choose = (s: Seat, c: Card) => {
-    if (!zoom) return onPlay(s, c);
+    // Bare ett kort du kan spille i fargen: spill det med en gang, uten forstørring
+    if (!zoom || legal.filter((l) => l.suit === c.suit).length === 1) return onPlay(s, c);
     setFocus(c.suit);
   };
   const zoomCards = focus && active ? legal.filter((c) => c.suit === focus).sort((a, b) => b.rank - a.rank) : [];
