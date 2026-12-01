@@ -216,7 +216,13 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                         <> Men ved bordet ser ingen alle kortene. <BidText call={c.call} /> gir {contractScore(trump, level, need)} poeng når den står, og med {hp} hp sammen er det riktig å melde utgang – den beites bare med perfekt motspill.</>
                       )}
                       {dd < need && !(isGame && hp >= 25) && <> Kontrakten var litt for høy for disse kortene.</>}
-                      {dd >= need && <> Begge står – forskjellen er bare poengene.</>}
+                      {dd >= need && bb.call[0] >= '6' && level < 6 && (
+                        <> Dere hadde nok til slem: {hp} hp sammen (33 er en vanlig grense for lilleslem). Her var det mye å hente – {bb.score - ours} poeng.</>
+                      )}
+                      {dd >= need && !(bb.call[0] >= '6' && level < 6) && !isGame && bb.score >= 300 && (
+                        <> Dere hadde nok til utgang: {hp} hp sammen. Delkontrakt gir mye mindre enn utgang.</>
+                      )}
+                      {dd >= need && !(bb.call[0] >= '6' && level < 6) && !(!isGame && bb.score >= 300) && <> Begge står – forskjellen er bare poengene.</>}
                     </li>
                   );
                 })()}

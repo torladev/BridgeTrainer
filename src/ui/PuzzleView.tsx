@@ -175,7 +175,7 @@ export function PuzzleView({ puzzle, onSolved, onBack, onNext, zoom }: Props) {
 
   return (
     <section className="view" id="v-play">
-      <CardTable zoom={zoom} p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hintCards} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined}>
+      <CardTable zoom={zoom} turn={phase === 'play' && !waiting && !isOver(p) ? seat : null} p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hintCards} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined}>
         <div className="sheet" style={{ bottom: 'calc(var(--ch) + 40px)' }}>{showInfo && phase === 'play' ? <TableInfo p={p} onClose={() => setShowInfo(false)} /> : sheet()}</div>
       </CardTable>
       <div className="playbar">

@@ -120,7 +120,7 @@ export function Table({ deal, dealKey, showHp, children }: Props) {
           ),
         )}
         <div className="seat" style={{ left: '50%', top: 'calc(var(--bh) + 6px)', transform: 'translateX(-50%)' }}>Nord · makker</div>
-        <div className="seat" style={{ left: '50%', bottom: 'calc(var(--ch) + 14px)', transform: 'translateX(-50%)' }}>
+        <div className="seat me" style={{ left: '50%', bottom: 'calc(var(--ch) + 14px)', transform: 'translateX(-50%)' }}>
           Syd · deg{showHp && <span className="hp">{hp} hp</span>}
         </div>
         {children}
