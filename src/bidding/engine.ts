@@ -135,12 +135,25 @@ function agreedTrump(ctx: Ctx, h?: HandInfo): Suit | undefined {
   if (t) return t;
   if (!h) return undefined;
   const fits = SUITS_DESC.filter((s) => h.len[s] + ctx.partner.len[s] >= 8);
-  return fits.find((s) => isMajor(s)) ?? fits[0];
+  const major = fits.find((s) => isMajor(s));
+  if (major) return major;
+  // Minor makker har meldt, og du har fire kort: regn det som tilpass
+  const partnerMinor = (['C', 'D'] as Suit[]).find((m) => h.len[m] >= 4 && partnerBid(ctx, m));
+  return fits[0] ?? partnerMinor;
+}
+
+/** Har makker meldt fargen naturlig i budrunden? */
+function partnerBid(ctx: Ctx, s: Suit): boolean {
+  return ctx.ours.some((o) => !o.mine && isBid(o.call) && strain(o.call) === s);
 }
 
 function naturalExplain(call: Call, ctx: Ctx, a: Auction, i: number): Explanation {
   const hp: [number, number] = [0, 37];
-  if (call === 'P') return { call, meaning: 'Pass', detail: 'Ingen grunn til å melde mer.', shows: { hp }, system: false };
+  if (call === 'P') {
+    if (ctx.partnerLast?.forcing)
+      return { call, meaning: 'Pass – men makkers bud er krav', detail: 'Makker har bedt deg melde en gang til. Pass kan føre til en dårlig kontrakt.', shows: { hp }, system: false };
+    return { call, meaning: 'Pass: fornøyd med kontrakten', detail: 'Du har ikke mer å vise, eller dere er allerede i riktig kontrakt.', shows: { hp: [ctx.me.hpMin, ctx.me.hpMax] }, system: false };
+  }
   if (!isBid(call)) return { call, meaning: callLabel(call), shows: { hp }, system: false };
   const s = strain(call);
   const lvl = level(call);
@@ -174,17 +187,66 @@ function naturalExplain(call: Call, ctx: Ctx, a: Auction, i: number): Explanatio
     };
     return { call, meaning: `Svar på Blackwood: ${m[s]}`, shows: { hp: [0, 37] }, system: true };
   }
+  const amOpener = ctx.ours.length > 0 && ctx.ours[0].mine;
+  const responderLater = !amOpener && ctx.ours.some((o) => o.mine);
   if (s === 'N') {
-    const what = lvl >= 6 ? (lvl === 7 ? 'Storeslem i grand' : 'Lilleslem i grand') : lvl === 3 ? 'Utgang i grand' : 'Forslag om å spille i grand';
-    return { call, meaning: what, shows: { hp, invite: lvl === 2 }, system: false };
+    if (lvl >= 6) return { call, meaning: lvl === 7 ? 'Storeslem i grand' : 'Lilleslem i grand', shows: { hp }, system: false };
+    if (responderLater && lvl === 1)
+      return { call, meaning: '6–10 hp, balansert, ingen tilpass', detail: 'Ikke krav. Viser at du ikke har støtte til makkers farger.', shows: { hp }, system: false };
+    if (responderLater && lvl === 2)
+      return { call, meaning: 'Invitt: 11–12 hp, balansert', detail: 'Makker melder 3NT med mer enn minimum, ellers pass. Viser stopp i de umeldte fargene.', shows: { hp, invite: true }, system: false };
+    if (responderLater && lvl === 3)
+      return { call, meaning: 'Utgang i grand: 13+ hp, balansert', detail: 'Nok til utgang sammen med makkers åpning. Viser stopp i de umeldte fargene.', shows: { hp }, system: false };
+    const what = lvl === 3 ? 'Utgang i grand' : lvl === 2 ? 'Invitt til 3NT' : 'Forslag om å spille i grand';
+    return { call, meaning: what, detail: lvl === 3 ? 'Dere har nok til utgang, og ingen tilpass i major.' : undefined, shows: { hp, invite: lvl === 2 }, system: false };
   }
   const suit = s as Suit;
-  const support = ctx.partner.len[suit] >= 4 || (ctx.partner.len[suit] >= 3 && level(call) >= 3);
   const name = SUIT_NAME[suit];
+  const isGameLevel = (isMajor(suit) && lvl === 4) || (!isMajor(suit) && lvl === 5);
+  // Fargen er avtalt (begge har meldt den): 3 er invitt til utgang, 2 er delkontrakt
+  const iBid = ctx.ours.some((o) => o.mine && isBid(o.call) && strain(o.call) === suit);
+  if (lvl <= 3 && !isGameLevel && iBid && partnerBid(ctx, suit)) {
+    if (lvl === 3)
+      return { call, meaning: `Invitt til utgang i ${name}`, detail: 'Makker melder utgang med mer enn minimum av det han har vist.', shows: { hp: [Math.max(ctx.me.hpMin, 14), Math.max(ctx.me.hpMin, 18)], trump: suit, invite: true }, system: false };
+    return { call, meaning: `Delkontrakt i ${name}`, shows: { hp: [ctx.me.hpMin, ctx.me.hpMax], trump: suit }, system: false };
+  }
+  // Tilbake til en farge makker har meldt: preferanse (billigste nivå) eller invitt (hopp)
+  if (lvl <= 3 && !isGameLevel && partnerBid(ctx, suit)) {
+    let prev: Call | undefined;
+    for (let j = i - 1; j >= 0; j--) if (isBid(a.calls[j])) { prev = a.calls[j]; break; }
+    const cheapest = prev ? (bidRank(makeBid(level(prev), suit)) > bidRank(prev) ? level(prev) : level(prev) + 1) : 1;
+    if (lvl === cheapest)
+      return {
+        call,
+        meaning: `Støtte til makkers ${name}, 6–10 hp`,
+        detail: new Set(ctx.ours.filter((o) => !o.mine && isBid(o.call) && strain(o.call) !== 'N').map((o) => strain(o.call))).size >= 2
+          ? 'Minimum. Makker har vist to farger, og du viser hvilken du foretrekker (preferanse).'
+          : 'Minimum. Viser støtte, ikke krav.',
+        shows: { hp: [6, 10], len: { [suit]: 3 }, trump: suit },
+        system: false,
+      };
+    return { call, meaning: `Invitt: støtte til makkers ${name}, 11–12 hp`, detail: 'Makker melder utgang med mer enn minimum.', shows: { hp: [11, 12], len: { [suit]: 4 }, trump: suit, invite: true }, system: false };
+  }
+  const support = ctx.partner.len[suit] >= 4 || (ctx.partner.len[suit] >= 3 && level(call) >= 3);
+  if (!support && !isGameLevel && lvl <= 3 && ctx.ours.some((o) => o.mine)) {
+    let prev: Call | undefined;
+    for (let j = i - 1; j >= 0; j--) if (isBid(a.calls[j])) { prev = a.calls[j]; break; }
+    const cheapest = prev ? (bidRank(makeBid(level(prev), suit)) > bidRank(prev) ? level(prev) : level(prev) + 1) : 1;
+    const jump = lvl > cheapest;
+    const rebid = ctx.ours.some((o) => o.mine && isBid(o.call) && strain(o.call) === suit);
+    if (rebid)
+      return jump
+        ? { call, meaning: `Invitt: minst 6 ${name}`, detail: amOpener ? '15–17 hp. Makker melder utgang med mer enn minimum.' : '11–12 hp. Makker melder utgang med mer enn minimum.', shows: { hp: amOpener ? [15, 17] : [11, 12], len: { [suit]: 6 }, invite: true }, system: false }
+        : { call, meaning: `Gjentar fargen: minst 6 ${name}`, detail: amOpener ? 'Minimum, 11–14 hp.' : '6–10 hp. Ikke krav.', shows: { hp: amOpener ? [11, 14] : [6, 10], len: { [suit]: 6 } }, system: false };
+    return jump
+      ? { call, meaning: `Ny farge med hopp: sterk, minst 5 ${name}`, detail: 'Utgangskrav.', shows: { hp: amOpener ? [17, 37] : [13, 37], len: { [suit]: 5 }, forcing: true }, system: false }
+      : { call, meaning: `Ny farge: minst 4 ${name}, krav én runde`, detail: 'Naturlig. Fjerde farge krav brukes ikke i ditt system, så budet viser fargen.', shows: { hp: amOpener ? [11, 21] : [10, 37], len: { [suit]: 4 }, forcing: true }, system: false };
+  }
   let meaning: string;
   if (lvl === 7) meaning = `Storeslem i ${name}`;
   else if (lvl === 6) meaning = `Lilleslem i ${name}`;
-  else if ((isMajor(suit) && lvl === 4) || (!isMajor(suit) && lvl === 5)) meaning = `Utgang i ${name}`;
+  else if ((isMajor(suit) && lvl === 4) || (!isMajor(suit) && lvl === 5))
+    return { call, meaning: `Utgang i ${name}`, detail: `Viser tilpass i ${name} og nok poeng til utgang sammen med makker.`, shows: { hp, trump: suit }, system: false };
   else if (support) meaning = `Støtte til makkers ${name}`;
   else meaning = `Naturlig: viser ${name}`;
   return {
@@ -193,6 +255,28 @@ function naturalExplain(call: Call, ctx: Ctx, a: Auction, i: number): Explanatio
     shows: { hp, len: support ? {} : { [suit]: ctx.me.len[suit] >= 4 ? 5 : 4 }, trump: support ? suit : undefined },
     system: false,
   };
+}
+
+// ---------- Hva er vist så langt ----------
+function shownText(k: Knowledge): string {
+  const parts: string[] = [];
+  if (k.hpMin > 0 || k.hpMax < 37) parts.push(k.hpMax >= 30 ? `${k.hpMin}+ hp` : `${k.hpMin}–${k.hpMax} hp`);
+  const lens = SUITS_DESC.filter((s) => k.len[s] >= 3).map((s) => `${k.len[s]} ${SUIT_NAME[s]}`);
+  if (lens.length) parts.push(`minst ${lens.join(' og ')}`);
+  return parts.join(', ');
+}
+
+/** «Makker har vist … Du har vist …» for den som skal melde bud nummer `index`. */
+export function shownSoFar(a: Auction, index: number): string {
+  const ctx = buildCtx(a, index);
+  if (!ctx.ours.some((o) => o.call !== 'P')) return '';
+  const p = shownText(ctx.partner);
+  const m = shownText(ctx.me);
+  const who = seatAt(a, index) === 'S' ? ['Makker', 'Du'] : ['Makker (deg)', 'Nord'];
+  const out: string[] = [];
+  if (p) out.push(`${who[0]} har vist ${p}.`);
+  if (m) out.push(`${who[1]} har vist ${m}.`);
+  return out.join(' ');
 }
 
 // ---------- Velg bud ----------
@@ -271,12 +355,13 @@ function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
   if (ctx.partnerLast?.invite) {
     const mid = (ctx.me.hpMin + Math.min(ctx.me.hpMax, ctx.me.hpMin + 6)) / 2;
     if (h.hp >= mid || total >= 25) {
-      const game = trump && isMajor(trump) ? legalOr(a, makeBid(4, trump)) : legalOr(a, '3N');
+      const game = trump && isMajor(trump) ? legalOr(a, makeBid(4, trump)) : trump ? legalOr(a, makeBid(5, trump)) ?? legalOr(a, '3N') : legalOr(a, '3N');
       if (game) return bid(game, 'Takker ja til invitten', `Du har den øvre delen av det du har vist. ${ptsText}`);
     }
     if (!forcing) return pass('Takker nei til invitten: du har minimum.');
   }
-  const gameCall = trump && isMajor(trump) ? makeBid(4, trump) : trump && h.len[trump] + p.len[trump] >= 9 && !h.balanced ? makeBid(5, trump) : '3N';
+  // Utgang: 4 i major, 5 i minor med ujevn hånd, ellers 3NT
+  const gameCall = trump && isMajor(trump) ? makeBid(4, trump) : trump && !h.balanced ? makeBid(5, trump) : '3N';
   const inGame = ourContract && bidRank(ourContract) >= bidRank(gameCall);
   // Slem: regn med makkers minimum (sikker slem) og maksimum (invitt)
   const majorFit = trump && isMajor(trump) ? trump : undefined;
@@ -296,12 +381,18 @@ function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
     if (maxTotal >= 33 && legalOr(a, '4N') && ctx.myLastCall !== '4N' && ctx.partnerLastCall !== '4N')
       return bid('4N', 'Invitt til slem (kvantitativ 4NT)', `${slamText} Makker melder 6NT med maksimum.`);
   }
-  if (total >= 25 && !inGame && legalOr(a, gameCall))
+  // Utgang i minor (5♣/5♦) krever omtrent 28 poeng; 3NT er bare aktuelt med jevn hånd
+  const minorFit = trump && !isMajor(trump);
+  const gameNeed = minorFit && gameCall !== '3N' ? 28 : 25;
+  if (total >= gameNeed && !inGame && legalOr(a, gameCall))
     return bid(gameCall, `Utgang i ${trump && gameCall !== '3N' ? SUIT_NAME[trump] : 'grand'}`, `${ptsText} Det holder til utgang.`);
   const iInvited = !!ctx.myLast?.invite;
-  if (total >= 23 && total < 25 && !inGame && !iInvited) {
-    const inv = trump && isMajor(trump) ? legalOr(a, makeBid(3, trump)) : legalOr(a, '2N');
-    if (inv) return bid(inv, 'Invitt til utgang', `${ptsText} Utgang er mulig hvis makker har maks.`);
+  if (total >= 23 && total < gameNeed && !inGame && !iInvited) {
+    const inv = trump ? legalOr(a, makeBid(3, trump)) : legalOr(a, '2N');
+    if (inv) {
+      const c = bid(inv, 'Invitt til utgang', `${ptsText} Utgang er mulig hvis makker har maks.`);
+      return { ...c, shows: { ...c.shows, invite: true } };
+    }
   }
   if (!forcing) return pass(inGame ? 'Dere er i utgang allerede.' : `${ptsText} Det er ikke nok til mer.`);
   // Makker har krevd: finn et naturlig bud

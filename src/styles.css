@@ -321,3 +321,4 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .choice small, .toggle small { color: var(--muted); font-size: 13px; }
 .toggle { margin: 6px 0; }
 .sublabel { margin: 12px 0 0; font-weight: 700; }
+.why.shown { border-top: 1px solid var(--line); padding-top: 6px; font-size: 13px; }
