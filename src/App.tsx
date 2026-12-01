@@ -12,7 +12,7 @@ import { BidText } from './ui/Bid';
 import { usePersisted } from './ui/storage';
 import { PlayView } from './ui/PlayView';
 import type { PlayState } from './play/game';
-import { type PlayAnalysis, analyse } from './play/analysis';
+import { type PlayAnalysis, analyse, findSaferPlays } from './play/analysis';
 import type { Strain } from './engine/cards';
 import { History, recordToPbn } from './ui/History';
 import { type GameRecord, shareText, upsertGame } from './ui/history';
@@ -100,7 +100,7 @@ export default function App() {
     setPlay(p);
     setShareMsg('');
     setView('review');
-    if (p) analyse(p).then(setAnalysis).catch(() => {});
+    if (p) runAnalysis(p);
   };
 
   const shareCurrent = async () => {
@@ -136,8 +136,16 @@ export default function App() {
     setPlay(p);
     setAnalysis(null);
     setView('review');
-    analyse(p).then(setAnalysis).catch(() => {});
+    runAnalysis(p);
   };
+  // Analysen kommer først; sikrere spill regnes etterpå og legges til
+  const runAnalysis = (p: PlayState) =>
+    analyse(p)
+      .then((a) => {
+        setAnalysis(a);
+        return findSaferPlays(p).then((safer) => setAnalysis((cur) => (cur === a ? { ...a, safer } : cur)));
+      })
+      .catch(() => {});
   const start = (t: ThemeId) => begin(newSession(t));
 
   const send = () => {

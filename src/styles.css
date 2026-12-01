@@ -302,3 +302,5 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .sbstate { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); }
 .sbstate.ok { color: var(--ok); }
 .sbstate.bad { color: var(--bad); }
+.tl .unlucky { background: light-dark(#e3e0d8, #33403a); color: var(--muted); border: 2px dashed var(--muted); }
+.tl .safer { border: 2px solid #3d7fb8; color: #3d7fb8; }
