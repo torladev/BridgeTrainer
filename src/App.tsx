@@ -64,7 +64,7 @@ export default function App() {
     setLessonsRead((r) => (r.ids.includes(l.id) ? r : { ids: [...r.ids, l.id] }));
     setView('lesson');
   };
-  const practice = (target: Lesson['practice']['target']) => {
+  const practice = (target: NonNullable<Lesson['practice']>['target']) => {
     if (target === 'puzzles') setView('puzzles');
     else if (target === 'leads') setView('leads');
     else start(target);
@@ -301,7 +301,7 @@ export default function App() {
         {view === 'lesson' && lesson && (() => {
           const i = LESSONS.findIndex((x) => x.id === lesson.id);
           const next = LESSONS[i + 1];
-          return <LessonView lesson={lesson} onPractice={() => practice(lesson.practice.target)} onBack={() => setView('lessons')} onNext={next ? () => openLesson(next) : null} />;
+          return <LessonView lesson={lesson} onPractice={() => lesson.practice && practice(lesson.practice.target)} onBack={() => setView('lessons')} onNext={next ? () => openLesson(next) : null} />;
         })()}
         {view === 'bid' && session && (
           <section className="view" id="v-bid" aria-label={theme?.title}>

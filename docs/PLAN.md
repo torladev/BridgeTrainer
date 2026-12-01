@@ -361,6 +361,9 @@ Hver fase gir noe du kan bruke med en gang.
   mulige fordelinger av kortene den ikke ser), valg i budsystemet (se BUDSYSTEM.md, avsnitt 7)
   og hjelp.
 
+- **Leksjon om markeringer** (fordeling og oppmuntring, standard «norsk fordeling»). Øvelser kommer
+  med forsvar.
+
 ## 9. Neste steg
 1. ~~Send skjermbilde av budsystemet i Funbridge~~ – gjort, se BUDSYSTEM.md.
 2. (Valgfritt) En rask klikkbar designskisse av budboksen og bordet som artefakt.

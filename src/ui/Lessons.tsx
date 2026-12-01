@@ -48,7 +48,7 @@ export function LessonView({ lesson, onPractice, onBack, onNext }: { lesson: Les
           <p key={i} className="ltip">{b.tip}</p>,
         )}
         <div className="acts" style={{ marginTop: 18 }}>
-          <button className="btn brass" onClick={onPractice}>{lesson.practice.label}</button>
+          {lesson.practice && <button className="btn brass" onClick={onPractice}>{lesson.practice.label}</button>}
           {onNext && <button className="btn" onClick={onNext}>Neste leksjon</button>}
           <button className="btn ghost" onClick={onBack}>Alle leksjoner</button>
         </div>
