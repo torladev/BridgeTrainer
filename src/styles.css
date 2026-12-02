@@ -339,7 +339,10 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .modal-nav .btn { min-width: 64px; font-size: 18px; }
 .claim-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .claim-head .x { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line, #d8d1bf); background: transparent; color: var(--ink); font-size: 15px; cursor: pointer; }
-.claim-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; }
-.claim-opts .btn { min-width: 0; padding: 8px 4px; }
-.claim-opts .btn.brass { grid-column: span 2; }
+.claim-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 5px; }
+.claim-opts .btn { min-width: 0; padding: 6px 2px; }
 .sheet.claim { background: var(--panel); color: var(--ink); padding: 12px; box-shadow: 0 14px 30px rgba(0,0,0,.45); }
+.claim-opts .btn { display: grid; justify-items: center; gap: 1px; line-height: 1.1; }
+.claim-opts .btn small { font-size: 11px; font-weight: 700; opacity: .8; }
+.claim-opts .btn.ghost.down small { color: var(--bad); opacity: 1; }
+.claim-opts .btn.ghost.makes small { color: var(--ok); opacity: 1; }

@@ -33,3 +33,21 @@ describe('krev stikk', () => {
     expect(r.reason).toContain('bare 12 av de 13');
   });
 });
+
+describe('resten står uansett', () => {
+  it('kjenner igjen når alle NS sine kort er toppkort, og gir dere resten', async () => {
+    const { restStands, playOutRest, nsTricks: ns, isOver: over } = await import('./game');
+    // NS har bare toppkort; Nord spiller ut (Vest er spillefører i oppsettet, så Nord er utspiller)
+    const deal = parseDealPbn('N:AKQJ.AKQJ.AKQJ.A 65432.65432.765. T987.T987.T98.KQ ..432.JT98765432');
+    const p: PlayState = { deal, trump: 'N', declarer: 'W', plays: [] };
+    expect(restStands(p)).toBe(true);
+    const done = playOutRest(p);
+    expect(over(done)).toBe(true);
+    expect(ns(done)).toBe(13);
+    // Med trumf igjen hos motspillet står det ikke
+    expect(restStands({ ...p, trump: 'C' })).toBe(false);
+    // Ikke midt i et stikk, og ikke når et kort ikke er toppkort
+    expect(restStands({ ...p, plays: [{ seat: 'N', card: { suit: 'S', rank: 14 } }] })).toBe(false);
+    expect(restStands(kingRight)).toBe(false);
+  });
+});

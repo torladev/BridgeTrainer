@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { type Card, type Seat, SEAT_NAME } from '../engine/cards';
-import { type PlayState, dummyOf, isOver, legalCards, nsTricks, toPlay, tricks } from '../play/game';
+import { type PlayState, dummyOf, isOver, legalCards, nsTricks, playOutRest, restStands, toPlay, tricks } from '../play/game';
 import { type DefenderLevel, defenderCard } from '../play/defense';
 import { bestCards, checkClaim } from '../play/analysis';
 import { CardTable } from './CardTable';
@@ -33,7 +33,8 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction, d
   const waiting = completed > collected; // stikket vises før det samles inn
   const over = isOver(p);
   const seat = toPlay(p);
-  const userTurn = !over && !waiting && (seat === 'N' || seat === 'S');
+  const standing = !over && !waiting && !auto && !claim && restStands(p);
+  const userTurn = !over && !waiting && !standing && (seat === 'N' || seat === 'S');
   const legal = userTurn ? legalCards(p, seat) : [];
   const declarer = p.declarer;
   const dummy = dummyOf(p);
@@ -71,7 +72,7 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction, d
   const doClaim = async (k: number) => {
     setClaim({ checking: k });
     const r = await checkClaim(p, nsTricks(p) + k);
-    if (!r.ok) { setClaim({ msg: r.reason }); return; }
+    if (!r.ok) { setClaim({ msg: 'Kravet ble ikke godtatt.' }); return; }
     const end = { ...p, plays: [...p.plays, ...r.plays] };
     setClaim(null);
     setHint([]);
@@ -79,6 +80,19 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction, d
     setCollected(13);
     setClaimed(`Kravet er godtatt: ${k === left ? `alle de ${left}` : `${k} av de ${left}`} siste stikkene.`);
   };
+
+  // Står resten uansett hva som spilles, får dere stikkene automatisk
+  useEffect(() => {
+    if (!standing) return;
+    const id = setTimeout(() => {
+      setHint([]);
+      setP(playOutRest(p));
+      setCollected(13);
+      setClaimed(`Resten står uansett: dere får ${left === 1 ? 'det siste stikket' : `de ${left} siste stikkene`}.`);
+    }, 900);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [standing, p]);
 
   // Robotene spiller, og «spill resten» bruker beste kort
   useEffect(() => {
@@ -104,7 +118,10 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction, d
   const ew = completed - ns;
   const level = Number(contractCall[0]);
   const need = level + 6;
-  const status = auto && waiting
+  const outcome = (total: number) => (total > need ? `+${total - need}` : total === need ? 'står' : `${need - total} bet`);
+  const status = standing
+    ? 'Resten står uansett – dere får de siste stikkene …'
+    : auto && waiting
     ? 'Trykk på bordet for neste stikk'
     : over
     ? ns >= need
@@ -132,10 +149,14 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction, d
                   <b>Hvor mange av de {left} siste stikkene tar dere?</b>
                   <button className="x" aria-label="Avbryt" onClick={() => setClaim(null)}>✕</button>
                 </div>
-                <p className="why" style={{ margin: '4px 0 10px' }}>Godtas bare hvis det holder mot beste motspill uansett hvordan Øst og Vest har kortene. Trenger du at en snitt går eller en farge sitter, blir det avvist.</p>
+                <p style={{ margin: '4px 0 0', fontSize: 15 }}>Dere har {ns} stikk og trenger {need} for <BidText call={contractCall} />{ns >= need ? ' – kontrakten står allerede' : ` – ${need - ns} til`}.</p>
+                <p className="why" style={{ margin: '4px 0 10px' }}>Godtas bare hvis det står uansett hvordan Øst og Vest har kortene.</p>
                 <div className="claim-opts">
                   {Array.from({ length: left }, (_, i) => left - i).map((k) => (
-                    <button key={k} className={`btn ${k === left ? 'brass' : 'ghost'}`} onClick={() => doClaim(k)}>{k === left ? `Alle ${k}` : k}</button>
+                    <button key={k} className={`btn ${k === left ? 'brass' : 'ghost'}${ns + k >= need ? ' makes' : ' down'}`} onClick={() => doClaim(k)}>
+                      <span>{k === left ? 'Alle' : k}</span>
+                      <small>{outcome(ns + k)}</small>
+                    </button>
                   ))}
                 </div>
               </>
