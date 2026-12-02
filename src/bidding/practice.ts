@@ -66,6 +66,23 @@ export function replay(s: Session): Session {
   return advance({ ...s, auction: { dealer: s.auction.dealer, calls: [] }, evaluations: {} });
 }
 
+/** Går tilbake til før bud nummer `index` (ditt bud), med samme kort, så du kan melde på nytt. */
+export function rewind(s: Session, index: number): Session {
+  const evaluations: Record<number, Evaluation> = {};
+  for (const [k, v] of Object.entries(s.evaluations)) if (Number(k) < index) evaluations[Number(k)] = v;
+  return { ...s, auction: { ...s.auction, calls: s.auction.calls.slice(0, index) }, evaluations };
+}
+
+/** Hele budrunden slik den ville gått med systemets bud også for deg. */
+export function recommendedAuction(s: Session): Auction {
+  const a: Auction = { dealer: s.auction.dealer, calls: [] };
+  while (!isFinished(a) && a.calls.length < 40) {
+    const seat = toAct(a);
+    a.calls.push(seat === 'N' || seat === 'S' ? chooseCall(a, s.deal[seat]).call : 'P');
+  }
+  return a;
+}
+
 /** Lar robotene melde til det er din tur (Syd) eller budrunden er over. */
 export function advance(s: Session): Session {
   const auction: Auction = { ...s.auction, calls: [...s.auction.calls] };

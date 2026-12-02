@@ -150,6 +150,8 @@ function partnerBid(ctx: Ctx, s: Suit): boolean {
 function naturalExplain(call: Call, ctx: Ctx, a: Auction, i: number): Explanation {
   const hp: [number, number] = [0, 37];
   if (call === 'P') {
+    if (!ctx.ours.some((o) => o.call !== 'P'))
+      return { call, meaning: 'Pass: ingen bud å melde', detail: 'For svak til å åpne eller melde inn, eller ingen passende bud.', shows: { hp }, system: false };
     if (ctx.partnerLast?.forcing)
       return { call, meaning: 'Pass – men makkers bud er krav', detail: 'Makker har bedt deg melde en gang til. Pass kan føre til en dårlig kontrakt.', shows: { hp }, system: false };
     return { call, meaning: 'Pass: fornøyd med kontrakten', detail: 'Du har ikke mer å vise, eller dere er allerede i riktig kontrakt.', shows: { hp: [ctx.me.hpMin, ctx.me.hpMax] }, system: false };

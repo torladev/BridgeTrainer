@@ -322,3 +322,5 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .toggle { margin: 6px 0; }
 .sublabel { margin: 12px 0 0; font-weight: 700; }
 .why.shown { border-top: 1px solid var(--line); padding-top: 6px; font-size: 13px; }
+.linkish.small { font-size: 13px; color: var(--muted); margin-top: 4px; display: inline-block; min-height: 28px; }
+.recauc { border-top: 1px solid var(--line); margin-top: 6px; }
