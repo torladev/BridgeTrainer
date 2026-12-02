@@ -375,12 +375,20 @@ function trickWinnerOf(t: PlayedCard[], trump: Strain): Seat {
 }
 
 /** Forslag til spill i ord, fra den bedre fortsettelsen (bare Nord/Syds kort). */
-export function suggestion(p: PlayState, n: PlayNote, maxTricks = 4): string[] {
+export interface TrickStep {
+  number: number; // stikknummer (1–13)
+  cards: PlayedCard[];
+  winner: Seat;
+  text: string;
+}
+
+/** Fortsettelsen stikk for stikk (fra og med stikket der kortet ble spilt), med tekst. */
+export function lineSteps(p: PlayState, n: PlayNote, which: 'better' | 'yours' = 'better'): TrickStep[] {
   if (!n.lines) return [];
   const start = Math.floor(n.index / 4) * 4;
-  const seq = [...p.plays.slice(start, n.index), ...n.lines.better.plays];
-  const out: string[] = [];
-  for (let i = 0; i + 4 <= seq.length && out.length < maxTricks; i += 4) {
+  const seq = [...p.plays.slice(start, n.index), ...n.lines[which].plays];
+  const out: TrickStep[] = [];
+  for (let i = 0; i + 4 <= seq.length; i += 4) {
     const t = seq.slice(i, i + 4);
     const w = trickWinnerOf(t, p.trump);
     const words: string[] = [];
@@ -394,9 +402,14 @@ export function suggestion(p: PlayState, n: PlayNote, maxTricks = 4): string[] {
     });
     const win = t.find((x) => x.seat === w)!;
     const result = w === 'N' || w === 'S' ? `${cardText(win.card)} vinner` : `${w === 'E' ? 'Øst' : 'Vest'} vinner`;
-    out.push(`Stikk ${start / 4 + i / 4 + 1}: ${words.join(', ')} – ${result}.`);
+    out.push({ number: start / 4 + i / 4 + 1, cards: t, winner: w, text: `${words.join(', ')} – ${result}.` });
   }
   return out;
+}
+
+/** Forslag til spill i ord, fra den bedre fortsettelsen (bare Nord/Syds kort). */
+export function suggestion(p: PlayState, n: PlayNote, maxTricks = 4): string[] {
+  return lineSteps(p, n, 'better').slice(0, maxTricks).map((x) => `Stikk ${x.number}: ${x.text}`);
 }
 
 export async function analyse(p: PlayState): Promise<PlayAnalysis> {
@@ -487,4 +500,66 @@ export function explainSafer(x: SaferPlay): string {
   if (x.guaranteed)
     return `Sikrere spill: ${alt} i stedet for ${yours} ga minst like mange stikk i alle ${x.n} fordelingene vi prøvde, og flere i ${x.better} av dem.`;
   return `Bedre sjanse: ${alt} i stedet for ${yours} ga i snitt ${x.gain.toFixed(1).replace('.', ',')} stikk mer (bedre i ${x.better}, dårligere i ${x.worse} av ${x.n} fordelinger).`;
+}
+
+export interface ClaimResult {
+  ok: boolean;
+  /** Kortene som spilles ut når kravet godtas (en spilleplan som holder for alle fordelingene som ble sjekket). */
+  plays: PlayedCard[];
+  /** Forklaring når kravet avvises. */
+  reason: string;
+}
+
+const key = (c: Card) => `${c.suit}${c.rank}`;
+
+/** Sjekker et krav om at NS ender med `target` stikk totalt. Kravet godtas bare hvis det finnes én spilleplan
+ *  som holder mot beste motspill, både med de faktiske kortene og med tilfeldige fordelinger av Øst/Vests
+ *  ukjente kort. Krav som er avhengige av at en snitt går, at fargen sitter, eller at du gjetter riktig, avvises. */
+export async function checkClaim(p: PlayState, target: number, samples = 12): Promise<ClaimResult> {
+  const left = 13 - tricks(p).completed.length;
+  const want = target - nsTricks(p);
+  const dd = await ddTotal(p);
+  if (dd < target) {
+    const can = dd - nsTricks(p);
+    return {
+      ok: false,
+      plays: [],
+      reason: `Kravet holder ikke. Med beste motspill tar dere ${can === 0 ? 'ingen' : `bare ${can}`} av de ${left} siste stikkene, ikke ${want}.`,
+    };
+  }
+  const q: PlayState = { ...p, plays: [...p.plays] };
+  while (!isOver(q)) {
+    const seat = toPlay(q);
+    const t = tricks(q);
+    if (seat === 'E' || seat === 'W') {
+      const cs = await bestCards(q); // motspillet gjør det beste det kan mot de faktiske kortene
+      q.plays.push({ seat, card: cs[cs.length - 1] });
+      continue;
+    }
+    const layouts = [q.deal, ...sampleDeals(q, q.plays.length, samples).deals];
+    const worst = new Map<string, number>();
+    for (const deal of layouts) {
+      const ft = await solveBoard(ddsPosition(deal, q.trump, openingLeader(q), q.plays, t.leader));
+      const got = new Map(expand(ft).map((x) => [key(x.card), x.score]));
+      for (const c of legalCards(q, seat)) {
+        const v = nsTricks(q) + (got.get(key(c)) ?? 0);
+        worst.set(key(c), Math.min(worst.get(key(c)) ?? 99, v));
+      }
+    }
+    const ok = legalCards(q, seat)
+      .filter((c) => (worst.get(key(c)) ?? 0) >= target)
+      .sort((a, b) => (worst.get(key(b)) ?? 0) - (worst.get(key(a)) ?? 0) || a.rank - b.rank);
+    if (!ok.length) {
+      return {
+        ok: false,
+        plays: [],
+        reason:
+          `Kravet holder bare hvis motspillernes kort sitter gunstig. Fra stikk ${t.completed.length + 1} finnes det ingen ` +
+          `spilleplan som sikrer ${want} stikk uansett hvordan Øst og Vest har kortene (for eksempel må en snitt gå, ` +
+          `en farge sitte, eller du må gjette hvor et kort er).`,
+      };
+    }
+    q.plays.push({ seat, card: ok[0] });
+  }
+  return { ok: true, plays: q.plays.slice(p.plays.length), reason: '' };
 }

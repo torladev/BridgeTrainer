@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { type Card, type Seat, SEAT_NAME } from '../engine/cards';
 import { type PlayState, dummyOf, isOver, legalCards, nsTricks, toPlay, tricks } from '../play/game';
 import { type DefenderLevel, defenderCard } from '../play/defense';
-import { bestCards } from '../play/analysis';
+import { bestCards, checkClaim } from '../play/analysis';
 import { CardTable } from './CardTable';
 import { Scoreboard } from './Scoreboard';
 import { TableInfo } from './TableInfo';
@@ -26,6 +26,8 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction, d
   const [hint, setHint] = useState<Card[]>([]);
   const [auto, setAuto] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
+  const [claim, setClaim] = useState<null | { checking?: number; msg?: string }>(null);
+  const [claimed, setClaimed] = useState<string | null>(null);
   const t = tricks(p);
   const completed = t.completed.length;
   const waiting = completed > collected; // stikket vises før det samles inn
@@ -48,6 +50,7 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction, d
   })();
   const undo = () => {
     if (lastMine < 0) return;
+    setClaimed(null);
     const back = { ...p, plays: p.plays.slice(0, lastMine) };
     setP(back);
     setCollected(tricks(back).completed.length);
@@ -62,6 +65,20 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction, d
     return () => clearTimeout(id);
   }, [waiting, completed, auto]);
   const nextTrick = () => { if (waiting) setCollected(completed); };
+
+  // Krev stikk: godtas bare hvis det holder mot beste motspill og alle fordelinger av motspillernes kort
+  const left = 13 - completed;
+  const doClaim = async (k: number) => {
+    setClaim({ checking: k });
+    const r = await checkClaim(p, nsTricks(p) + k);
+    if (!r.ok) { setClaim({ msg: r.reason }); return; }
+    const end = { ...p, plays: [...p.plays, ...r.plays] };
+    setClaim(null);
+    setHint([]);
+    setP(end);
+    setCollected(13);
+    setClaimed(`Kravet er godtatt: ${k === left ? `alle de ${left}` : `${k} av de ${left}`} siste stikkene.`);
+  };
 
   // Robotene spiller, og «spill resten» bruker beste kort
   useEffect(() => {
@@ -91,15 +108,40 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction, d
     ? 'Trykk på bordet for neste stikk'
     : over
     ? ns >= need
-      ? `Ferdig: ${ns} stikk – kontrakten står${ns > need ? ` med ${ns - need} overstikk` : ''}.`
-      : `Ferdig: ${ns} stikk – ${need - ns} bet.`
+      ? `${claimed ? claimed + ' ' : ''}Ferdig: ${ns} stikk – kontrakten står${ns > need ? ` med ${ns - need} overstikk` : ''}.`
+      : `${claimed ? claimed + ' ' : ''}Ferdig: ${ns} stikk – ${need - ns} bet.`
     : userTurn
       ? `Din tur: spill fra ${SEAT_NAME[seat]}${seat === dummy ? ' (blindemann)' : ''}`
       : `${SEAT_NAME[seat]} tenker …`;
 
   return (
     <section className="view" id="v-play">
-      <CardTable zoom={zoom} turn={over || waiting ? null : seat} p={p} collected={collected} active={userTurn ? seat : null} legal={legal} hint={hint} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined}>
+      <CardTable zoom={zoom} turn={over || waiting ? null : seat} p={p} collected={collected} active={userTurn && !claim ? seat : null} legal={claim ? [] : legal} hint={hint} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined}>
+        {claim && (
+          <div className="sheet claim" role="dialog" aria-label="Krev stikk" style={{ bottom: 'calc(var(--ch) + 40px)' }}>
+            {claim.msg ? (
+              <>
+                <p style={{ margin: '0 0 10px' }}>{claim.msg}</p>
+                <div className="acts"><button className="btn brass" onClick={() => setClaim(null)}>Spill videre</button></div>
+              </>
+            ) : claim.checking ? (
+              <p style={{ margin: 0 }}>Sjekker om {claim.checking} stikk holder uansett hvordan Øst og Vest har kortene …</p>
+            ) : (
+              <>
+                <div className="claim-head">
+                  <b>Hvor mange av de {left} siste stikkene tar dere?</b>
+                  <button className="x" aria-label="Avbryt" onClick={() => setClaim(null)}>✕</button>
+                </div>
+                <p className="why" style={{ margin: '4px 0 10px' }}>Godtas bare hvis det holder mot beste motspill uansett hvordan Øst og Vest har kortene. Trenger du at en snitt går eller en farge sitter, blir det avvist.</p>
+                <div className="claim-opts">
+                  {Array.from({ length: left }, (_, i) => left - i).map((k) => (
+                    <button key={k} className={`btn ${k === left ? 'brass' : 'ghost'}`} onClick={() => doClaim(k)}>{k === left ? `Alle ${k}` : k}</button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
         {showInfo && <div className="sheet" style={{ bottom: 'calc(var(--ch) + 40px)' }}><TableInfo auction={auction} p={p} onClose={() => setShowInfo(false)} /></div>}
       </CardTable>
       <div className="playbar">
@@ -122,6 +164,7 @@ export function PlayView({ initial, help, contractCall, onDone, zoom, auction, d
           ) : (
             <>
               {help && <button className="btn ghost" disabled={!userTurn} onClick={() => bestCards(p).then(setHint)}>Hint</button>}
+              <button className="btn ghost" disabled={!userTurn || !!claim} onClick={() => { setShowInfo(false); setClaim({}); }}>Krev stikk</button>
               <button className="btn ghost" onClick={() => setAuto(true)}>Spill resten for meg</button>
             </>
           )}

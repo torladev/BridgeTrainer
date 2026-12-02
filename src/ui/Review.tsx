@@ -6,6 +6,7 @@ import { type Session, recommendedAuction } from '../bidding/practice';
 import { type PlayState, nsTricks, trickWinner, tricks as tricksOf } from '../play/game';
 import { type BestContract, type Line, type PlayAnalysis, type PlayNote, bestContract, bestLine, cardText, contractScore, explainNote, explainSafer, planSummary, recoveredBy, suggestion, unlucky } from '../play/analysis';
 import { BidText } from './Bid';
+import { LineViewer } from './LineViewer';
 
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Feil' } as const;
 const TRICK_POS: Record<Seat, [number, number]> = { N: [37, 2], S: [37, 59], W: [0, 30], E: [74, 30] };
@@ -60,12 +61,15 @@ function LineView({ play, note, line, title }: { play: PlayState; note: PlayNote
 
 function Suggestion({ play, note, max = 5 }: { play: PlayState; note: PlayNote; max?: number }) {
   const steps = suggestion(play, note, max);
+  const [open, setOpen] = useState(false);
   if (!steps.length) return null;
   return (
     <div className="sugg">
+      {open && <LineViewer play={play} note={note} onClose={() => setOpen(false)} />}
       <p className="sugg-t">Forslag til spill – {(() => { const d = note.lines!.better.ns - note.lines!.yours.ns; return d === 1 ? 'ett stikk mer' : `${d} stikk mer`; })()} enn med kortet du spilte:</p>
       <ol>{steps.map((x, i) => <li key={i}>{x.replace(/^Stikk \d+: /, '')}</li>)}</ol>
       <p className="why" style={{ margin: '4px 0 0' }}>Begge er regnet med perfekt motspill herfra, så det ekstra stikket kan ikke motspillet ta fra deg.</p>
+      <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => setOpen(true)}>Vis stikk for stikk</button>
     </div>
   );
 }
