@@ -107,6 +107,20 @@ describe('støtte i minor (spill fra mobilen: 16 + 11 hp, ni kløver, ingen stop
   });
 });
 
+describe('meld på nytt', () => {
+  it('går tilbake til før budet ditt og beholder kortene, og gir en anbefalt budrunde', async () => {
+    const { rewind, recommendedAuction, makeCall } = await import('./practice');
+    const s = newSession('svar-farge', 4242);
+    const first = s.auction.calls.length;
+    const after = makeCall(s, 'P');
+    const back = rewind(after, first);
+    expect(back.auction.calls).toEqual(s.auction.calls);
+    expect(back.deal).toBe(s.deal);
+    expect(Object.keys(back.evaluations)).toHaveLength(0);
+    expect(isFinished(recommendedAuction(s))).toBe(true);
+  });
+});
+
 describe('robotbudgivning', () => {
   it('fullfører budrunder for alle temaer uten feil', () => {
     for (const t of THEMES) {

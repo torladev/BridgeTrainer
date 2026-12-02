@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { type Hand, type Seat, type Strain, SEAT_NAME, SUITS_DESC, SUIT_SYMBOL, handInfo, isRed, rankLabel } from '../engine/cards';
 import { contract, seatAt, strain as strainOf, level as levelOf } from '../engine/auction';
 import { explainCall } from '../bidding/engine';
-import type { Session } from '../bidding/practice';
+import { type Session, recommendedAuction } from '../bidding/practice';
 import { type PlayState, nsTricks, trickWinner, tricks as tricksOf } from '../play/game';
 import { type BestContract, type Line, type PlayAnalysis, type PlayNote, bestContract, bestLine, cardText, contractScore, explainNote, explainSafer, planSummary, recoveredBy, suggestion, unlucky } from '../play/analysis';
 import { BidText } from './Bid';
@@ -107,10 +107,11 @@ interface Props {
   onPlay: () => void;
   onShare: () => void;
   shareMsg: string;
+  onRewind: (index: number) => void;
 }
 
 /** Gjennomgang: alle hender, tips, budrunden bud for bud og spilleføringen stikk for stikk. */
-export function Review({ session, play, analysis, onNew, onReplay, onPlay, onShare, shareMsg }: Props) {
+export function Review({ session, play, analysis, onNew, onReplay, onPlay, onShare, shareMsg, onRewind }: Props) {
   const { deal, auction, evaluations } = session;
   const c = contract(auction);
   const [tab, setTab] = useState<'tips' | 'bud' | 'spill'>('tips');
@@ -292,10 +293,30 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                     {e.meaning}
                     {e.detail && e.system && <p>{e.detail}</p>}
                     {ev && ev.verdict !== 'ok' && <p>{ev.text}</p>}
+                    {seat === 'S' && <button className="linkish small" onClick={() => onRewind(i)}>Meld på nytt herfra</button>}
                   </div>
                 </div>
               );
             })}
+          {tab === 'bud' && evs.some((e) => e.verdict !== 'ok') && (() => {
+            const rec = recommendedAuction(session);
+            const rc = contract(rec);
+            const dd = rc && best ? best.results.find((r) => r.strain === strainOf(rc.call))?.tricks : undefined;
+            const need = rc ? levelOf(rc.call) + 6 : 0;
+            return (
+              <div className="recauc">
+                <p className="mean" style={{ margin: '12px 0 4px' }}>Anbefalt budrunde (systemets bud også for deg)</p>
+                <div className="minigrid">
+                  {(['W', 'N', 'E', 'S'] as Seat[]).map((x) => <span key={x} className="h">{x === 'E' ? 'Ø' : x === 'W' ? 'V' : x}</span>)}
+                  {Array.from({ length: (['W', 'N', 'E', 'S'] as Seat[]).indexOf(rec.dealer) }, (_, k) => <span key={`e${k}`} />)}
+                  {rec.calls.map((x, k) => <span key={k} className={seatAt(rec, k) === 'S' ? 'you' : ''}><BidText call={x} /></span>)}
+                </div>
+                <p className="why" style={{ marginTop: 6 }}>
+                  {rc ? <>Dere havner i <BidText call={rc.call} /> av {SEAT_NAME[rc.declarer]}{dd !== undefined && <> – med beste spill {dd} stikk, {dd >= need ? 'kontrakten står' : `${need - dd} bet`}</>}.</> : 'Alle passer.'}
+                </p>
+              </div>
+            );
+          })()}
           {tab === 'spill' && play && (
             <>
               <p className="why" style={{ marginTop: 0 }}>Analysen regner med at alle spiller perfekt. Rødt: kortet kostet et stikk. Rød kant: det ville kostet, men motspillet ga stikket tilbake. Grått: rimelig spill, men uflaks med fordelingen. Blått: det fantes et sikrere spill. Gult: motspillet ga dere et stikk.</p>

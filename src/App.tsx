@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SEAT_NAME } from './engine/cards';
 import { type Call, contract, isFinished, seatAt, toAct } from './engine/auction';
 import { explainCall, explainCandidate, shownSoFar } from './bidding/engine';
-import { type Session, type ThemeId, THEMES, makeCall, newSession, replay, restoreSession } from './bidding/practice';
+import { type Session, type ThemeId, THEMES, makeCall, newSession, replay, restoreSession, rewind } from './bidding/practice';
 import { Table } from './ui/Table';
 import { AuctionBox } from './ui/AuctionBox';
 import { BiddingBox } from './ui/BiddingBox';
@@ -130,6 +130,20 @@ export default function App() {
     setView('bid');
   };
 
+  // Meld på nytt fra et av dine bud, med samme kort (ingen ny utdeling)
+  const rewindTo = (index: number) => {
+    if (!session) return;
+    clearTimeout(timer.current);
+    setSession(rewind(session, index));
+    setAnim({ from: index, base: 0 });
+    setSelected(null);
+    setInfo(null);
+    setPlay(null);
+    setAnalysis(null);
+    setShareMsg('');
+    setView('bid');
+  };
+
   const startPlay = () => {
     if (!session) return;
     const c = contract(session.auction);
@@ -249,6 +263,10 @@ export default function App() {
             <div className="acts">
               {c && <button className="btn brass" onClick={startPlay}>Spill kortene</button>}
               <button className={`btn${c ? ' ghost' : ' brass'}`} onClick={() => setView('review')}>Se gjennomgang</button>
+              {(() => {
+                const miss = Object.entries(session.evaluations).map(([k, v]) => ({ i: Number(k), v })).filter((x) => x.v.verdict !== 'ok').sort((x, y) => x.i - y.i)[0];
+                return miss ? <button className="btn ghost" onClick={() => rewindTo(miss.i)}>Prøv igjen fra <BidText call={a.calls[miss.i]} /></button> : null;
+              })()}
             </div>
           </div>
         </div>
@@ -327,7 +345,7 @@ export default function App() {
           return <PlayView key={playKey} initial={initial} help={settings.help} contractCall={c.call} onDone={finishPlay} zoom={settings.zoom} auction={session.auction} defenders={settings.defenders} />;
         })()}
         {view === 'review' && session && (
-          <Review session={session} play={play} analysis={analysis} onNew={() => start(session.theme)} onReplay={() => begin(replay(session))} onPlay={startPlay} onShare={shareCurrent} shareMsg={shareMsg} />
+          <Review session={session} play={play} analysis={analysis} onNew={() => start(session.theme)} onReplay={() => begin(replay(session))} onPlay={startPlay} onShare={shareCurrent} shareMsg={shareMsg} onRewind={rewindTo} />
         )}
       </main>
     </>
