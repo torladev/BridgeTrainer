@@ -240,3 +240,27 @@ export function robotCard(p: PlayState, seat: Seat): Card {
   if (!t.current.length) return p.plays.length === 0 ? openingLead(p, seat) : lead(p, seat);
   return follow(p, seat);
 }
+
+/** Står resten uansett hva som spilles? Det gjelder når NS skal spille ut til et nytt stikk, motspillet
+ *  ikke har trumf igjen, og hvert kort NS har er høyere enn alle kortene motspillet har i samme farge. */
+export function restStands(p: PlayState): boolean {
+  if (isOver(p)) return false;
+  const t = tricks(p);
+  if (t.current.length || (t.leader !== 'N' && t.leader !== 'S')) return false;
+  const def = [...handOf(p, 'E'), ...handOf(p, 'W')];
+  if (p.trump !== 'N' && def.some((c) => c.suit === p.trump)) return false;
+  const top: Partial<Record<string, number>> = {};
+  for (const c of def) top[c.suit] = Math.max(top[c.suit] ?? 0, c.rank);
+  return [...handOf(p, 'N'), ...handOf(p, 'S')].every((c) => c.rank > (top[c.suit] ?? 0));
+}
+
+/** Spiller ut resten av kortene (brukes når resten står): høyeste kort ut, laveste kort ellers. */
+export function playOutRest(p: PlayState): PlayState {
+  const q: PlayState = { ...p, plays: [...p.plays] };
+  while (!isOver(q)) {
+    const seat = toPlay(q);
+    const legal = [...legalCards(q, seat)].sort((a, b) => b.rank - a.rank);
+    q.plays.push({ seat, card: tricks(q).current.length ? legal[legal.length - 1] : legal[0] });
+  }
+  return q;
+}
