@@ -295,6 +295,7 @@ export default function App() {
               onNext={next ? () => openPuzzle(next) : null}
               zoom={settings.zoom}
               instant={settings.puzzleInstant}
+              number={i + 1}
             />
           );
         })()}
