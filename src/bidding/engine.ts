@@ -90,6 +90,7 @@ export function buildCtx(a: Auction, upto: number): Ctx & { contested: boolean }
   let myLast: Shows | undefined;
   idx.forEach((i, n) => {
     const e = explainCall(a, i);
+    ours[n].shows = e.shows;
     merge(ours[n].mine ? k.me : k.partner, e.shows);
     if (ours[n].mine) myLast = e.shows;
     else partnerLast = e.shows;
@@ -142,9 +143,20 @@ function agreedTrump(ctx: Ctx, h?: HandInfo): Suit | undefined {
   return fits[0] ?? partnerMinor;
 }
 
-/** Har makker meldt fargen naturlig i budrunden? */
+/** Har en av dere stopp i alle fargene dere ikke har meldt naturlig? Makkers grandbud viser stopp. */
+function allStopped(ctx: Ctx, h: HandInfo): boolean {
+  const partnerNT = ctx.ours.some((o) => !o.mine && isBid(o.call) && strain(o.call) === 'N');
+  if (partnerNT) return true;
+  const bidByUs = (su: Suit) => ctx.ours.some((o, i) => isBid(o.call) && strain(o.call) === su && ((o.shows?.len?.[su] ?? 0) >= 2 || (i === 0 && o.call === '1C')));
+  const stop = (su: Suit) => h.aces.includes(su) || (h.kings.includes(su) && h.len[su] >= 2) || (h.top[su] >= 1 && h.len[su] >= 3);
+  return SUITS_DESC.every((su) => bidByUs(su) || stop(su));
+}
+
+/** Har makker meldt fargen naturlig i budrunden? Kunstige bud (Stayman, overføringer, 2♣ sterk) teller ikke. */
 function partnerBid(ctx: Ctx, s: Suit): boolean {
-  return ctx.ours.some((o) => !o.mine && isBid(o.call) && strain(o.call) === s);
+  return ctx.ours.some(
+    (o, i) => !o.mine && isBid(o.call) && strain(o.call) === s && ((o.shows?.len?.[s] ?? 0) >= 2 || (i === 0 && o.call === '1C')),
+  );
 }
 
 function naturalExplain(call: Call, ctx: Ctx, a: Auction, i: number): Explanation {
@@ -357,7 +369,9 @@ function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
   if (ctx.partnerLast?.invite) {
     const mid = (ctx.me.hpMin + Math.min(ctx.me.hpMax, ctx.me.hpMin + 6)) / 2;
     if (h.hp >= mid || total >= 25) {
-      const game = trump && isMajor(trump) ? legalOr(a, makeBid(4, trump)) : trump ? legalOr(a, makeBid(5, trump)) ?? legalOr(a, '3N') : legalOr(a, '3N');
+      // Tilpass i minor: 3NT med jevn hånd og stopp i fargene ingen av dere har meldt, ellers 5 i minor
+      const ntOk = h.balanced && allStopped(ctx, h);
+      const game = trump && isMajor(trump) ? legalOr(a, makeBid(4, trump)) : trump && !ntOk ? legalOr(a, makeBid(5, trump)) ?? legalOr(a, '3N') : legalOr(a, '3N');
       if (game) return bid(game, 'Takker ja til invitten', `Du har den øvre delen av det du har vist. ${ptsText}`);
     }
     if (!forcing) return pass('Takker nei til invitten: du har minimum.');

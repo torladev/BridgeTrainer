@@ -31,7 +31,8 @@ export interface Knowledge {
 export interface Ctx {
   /** Vår sides bud i rekkefølge, f.eks. '1D-1S'. Tom streng: vi har ikke meldt ennå. */
   key: string;
-  ours: { call: Call; mine: boolean }[];
+  /** Våre bud, med det hvert bud viste (fylles ut når situasjonen bygges). */
+  ours: { call: Call; mine: boolean; shows?: Shows }[];
   me: Knowledge;
   partner: Knowledge;
   partnerLast?: Shows;

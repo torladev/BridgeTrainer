@@ -107,6 +107,14 @@ describe('støtte i minor (spill fra mobilen: 16 + 11 hp, ni kløver, ingen stop
   });
 });
 
+describe('Stayman er ikke kløver (spill fra mobilen: 1NT–2♣–2♥–2♠)', () => {
+  const N = hand('AKJ.T652.QJ.KQJ4');
+  it('Nord med maksimum takker ja til invitten med 3NT, ikke 5♣', () => {
+    const a: Auction = { dealer: 'N', calls: ['1N', 'P', '2C', 'P', '2H', 'P', '2S', 'P'] };
+    expect(chooseCall(a, N).call).toBe('3N');
+  });
+});
+
 describe('meld på nytt', () => {
   it('går tilbake til før budet ditt og beholder kortene, og gir en anbefalt budrunde', async () => {
     const { rewind, recommendedAuction, makeCall } = await import('./practice');
