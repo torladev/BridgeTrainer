@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { type Hand, type Seat, type Strain, SEAT_NAME, SUITS_DESC, SUIT_SYMBOL, handInfo, isRed, rankLabel } from '../engine/cards';
+import { type Hand, type Seat, type Strain, SEAT_NAME, SUITS_DESC, SUIT_NAME, SUIT_SYMBOL, handInfo, isRed, rankLabel } from '../engine/cards';
 import { contract, seatAt, strain as strainOf, level as levelOf } from '../engine/auction';
 import { explainCall } from '../bidding/engine';
 import { type Session, recommendedAuction } from '../bidding/practice';
@@ -276,12 +276,28 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                         if (dd < need) return null;
                         const gain = bb.score - ours;
                         const tenth = odds ? Math.round((odds.made / odds.n) * 10) : 0;
+                        const freq = !odds ? ''
+                          : odds.made === odds.n ? 'alle'
+                          : tenth >= 10 ? 'nesten alle'
+                          : tenth === 0 ? 'under 1 av 10'
+                          : `ca. ${tenth} av 10`;
                         const luck = odds?.key ? <> Her sto den fordi {honourName(odds.key.card)} satt hos {SEAT_NAME[odds.key.seat]}.</> : <> Her sto den fordi motspillernes kort satt gunstig.</>;
+                        // Hvorfor er en grandkontrakt vanskelig å melde? En kort farge hos en av dere skjuler om fargen er stoppet.
+                        const hard = (() => {
+                          if (bb.call.slice(1) !== 'N') return '';
+                          for (const seat of ['N', 'S'] as const) {
+                            for (const su of SUITS_DESC) {
+                              const n = deal[seat].filter((x) => x.suit === su).length;
+                              if (n <= 1) return `${SEAT_NAME[seat]} har ${n === 0 ? 'renons' : 'singel'} i ${SUIT_NAME[su]}, så dere vet ikke om ${SUIT_NAME[su]}en er stoppet`;
+                            }
+                          }
+                          return '';
+                        })();
                         const oddsText = (normal: string) =>
                           !odds ? <> Regner ut hvor ofte <BidText call={bb.call} /> står …</>
-                          : odds.made / odds.n >= 0.6 ? <> <BidText call={bb.call} /> står i ca. {tenth} av 10 fordelinger av motspillernes kort, så med denne tilpassen og fordelingen var den verdt å melde, selv med bare {hp} hp.</>
-                          : odds.made / odds.n >= 0.45 ? <> <BidText call={bb.call} /> står i ca. {tenth} av 10 fordelinger av motspillernes kort – en grensesak med {hp} hp.{luck}</>
-                          : <> Med {hp} hp sammen er {normal} det normale, så dere havnet riktig. <BidText call={bb.call} /> står bare i ca. {tenth} av 10 fordelinger av motspillernes kort.{luck}</>;
+                          : odds.made / odds.n >= 0.6 ? <> <BidText call={bb.call} /> står i {freq} fordelinger av motspillernes kort, fordi kortene deres passer godt sammen. Men med bare {hp} hp er den vanskelig å finne{hard ? <>: {hard}</> : ''}. Dere meldte ikke feil.</>
+                          : odds.made / odds.n >= 0.45 ? <> <BidText call={bb.call} /> står i {freq} fordelinger av motspillernes kort – en grensesak med {hp} hp.{luck}</>
+                          : <> Med {hp} hp sammen er {normal} det normale, så dere havnet riktig. <BidText call={bb.call} /> står bare i {freq} fordelinger av motspillernes kort.{luck}</>;
                         if (bb.call[0] >= '6' && level < 6) {
                           if (hp >= 33) return <> Dere hadde nok til slem: {hp} hp sammen (33 er en vanlig grense for lilleslem). Her var det mye å hente – {gain} poeng.</>;
                           if (hp >= 30) return <> Slem var mulig med {hp} hp fordi dere hadde god tilpass og fordeling. Det er vanskelig å melde, men verdt å undersøke når dere har en felles farge og en kort farge.</>;
