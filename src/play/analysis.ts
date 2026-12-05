@@ -563,3 +563,45 @@ export async function checkClaim(p: PlayState, target: number, samples = 12): Pr
   }
   return { ok: true, plays: q.plays.slice(p.plays.length), reason: '' };
 }
+
+// ---------- Hvor ofte står kontrakten? ----------
+export interface ContractOdds {
+  made: number;
+  n: number;
+  /** Et kort hos motspillet som måtte sitte der det satt for at kontrakten skulle stå. */
+  key?: { card: Card; seat: Seat };
+}
+
+const HONOUR: Record<number, string> = { 14: 'esset', 13: 'kongen', 12: 'damen', 11: 'knekten' };
+/** «ruterdamen», «hjerteresset» osv. */
+export const honourName = (c: Card) => `${SUIT_NAME[c.suit]}${HONOUR[c.rank] ?? rankLabel(c.rank)}`;
+
+/** Hvor ofte en kontrakt står over tilfeldige fordelinger av Øst/Vests kort (perfekt spill i hver fordeling),
+ *  og hvilket honnørkort som satt gunstig i det faktiske spillet. */
+export async function contractOdds(deal: Deal, call: string, declarer: Seat, samples = 20): Promise<ContractOdds> {
+  const trump = call.slice(1) as Strain;
+  const need = Number(call[0]) + 6;
+  const base: PlayState = { deal, trump, declarer, plays: [] };
+  const { deals } = sampleDeals(base, 0, samples);
+  let made = 0;
+  for (const d of deals) if ((await ddTotal({ ...base, deal: d })) >= need) made++;
+  const res: ContractOdds = { made, n: deals.length };
+  const actual = await ddTotal(base);
+  if (actual < need) return res;
+  let worst = actual;
+  for (const seat of ['E', 'W'] as const) {
+    const other = seat === 'E' ? 'W' : 'E';
+    for (const h of deal[seat].filter((c) => c.rank >= 11).sort((a, b) => b.rank - a.rank)) {
+      const low = deal[other].filter((c) => c.suit === h.suit).sort((a, b) => a.rank - b.rank)[0];
+      if (!low || low.rank > h.rank) continue;
+      const swap = (cs: Card[], out: Card, inn: Card) => cs.map((c) => (c.suit === out.suit && c.rank === out.rank ? inn : c));
+      const d: Deal = { ...deal, [seat]: swap(deal[seat], h, low), [other]: swap(deal[other], low, h) };
+      const got = await ddTotal({ ...base, deal: d });
+      if (got < need && got < worst) {
+        worst = got;
+        res.key = { card: h, seat };
+      }
+    }
+  }
+  return res;
+}

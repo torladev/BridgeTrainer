@@ -4,7 +4,7 @@ import { contract, seatAt, strain as strainOf, level as levelOf } from '../engin
 import { explainCall } from '../bidding/engine';
 import { type Session, recommendedAuction } from '../bidding/practice';
 import { type PlayState, nsTricks, trickWinner, tricks as tricksOf } from '../play/game';
-import { type BestContract, type Line, type PlayAnalysis, type PlayNote, bestContract, bestLine, cardText, contractScore, explainNote, explainSafer, planSummary, recoveredBy, suggestion, unlucky } from '../play/analysis';
+import { type BestContract, type ContractOdds, type Line, contractOdds, honourName, type PlayAnalysis, type PlayNote, bestContract, bestLine, cardText, contractScore, explainNote, explainSafer, planSummary, recoveredBy, suggestion, unlucky } from '../play/analysis';
 import { BidText } from './Bid';
 import { LineViewer } from './LineViewer';
 
@@ -130,6 +130,22 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
     bestContract(deal).then((b) => live && setBest(b)).catch(() => {});
     return () => { live = false; };
   }, [deal]);
+
+  // Når en høyere kontrakt (utgang eller slem) sto, men poengene ikke tilsier at dere skulle meldt den:
+  // hvor ofte står den over andre fordelinger av motspillernes kort?
+  const [odds, setOdds] = useState<ContractOdds | null>(null);
+  useEffect(() => {
+    setOdds(null);
+    const bb = best?.best;
+    if (!bb || !c || bb.call === c.call) return;
+    const gameLevel = (st: string) => (st === 'N' ? 3 : st === 'H' || st === 'S' ? 4 : 5);
+    const lvl = (x: string) => Number(x[0]);
+    const higher = lvl(bb.call) >= 6 ? lvl(c.call) < 6 : lvl(bb.call) >= gameLevel(bb.call.slice(1)) && lvl(c.call) < gameLevel(c.call.slice(1));
+    if (!higher) return;
+    let live = true;
+    contractOdds(deal, bb.call, bb.declarer).then((o) => live && setOdds(o)).catch(() => {});
+    return () => { live = false; };
+  }, [best, deal, c?.call]);
 
   const evs = Object.entries(evaluations).map(([i, e]) => ({ i: Number(i), ...e }));
   const misses = evs.filter((e) => e.verdict !== 'ok');
@@ -259,15 +275,21 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                       {(() => {
                         if (dd < need) return null;
                         const gain = bb.score - ours;
+                        const tenth = odds ? Math.round((odds.made / odds.n) * 10) : 0;
+                        const luck = odds?.key ? <> Her sto den fordi {honourName(odds.key.card)} satt hos {SEAT_NAME[odds.key.seat]}.</> : <> Her sto den fordi motspillernes kort satt gunstig.</>;
+                        const oddsText = (normal: string) =>
+                          !odds ? <> Regner ut hvor ofte <BidText call={bb.call} /> står …</>
+                          : odds.made / odds.n >= 0.6 ? <> <BidText call={bb.call} /> står i ca. {tenth} av 10 fordelinger av motspillernes kort, så med denne tilpassen og fordelingen var den verdt å melde, selv med bare {hp} hp.</>
+                          : odds.made / odds.n >= 0.45 ? <> <BidText call={bb.call} /> står i ca. {tenth} av 10 fordelinger av motspillernes kort – en grensesak med {hp} hp.{luck}</>
+                          : <> Med {hp} hp sammen er {normal} det normale, så dere havnet riktig. <BidText call={bb.call} /> står bare i ca. {tenth} av 10 fordelinger av motspillernes kort.{luck}</>;
                         if (bb.call[0] >= '6' && level < 6) {
                           if (hp >= 33) return <> Dere hadde nok til slem: {hp} hp sammen (33 er en vanlig grense for lilleslem). Her var det mye å hente – {gain} poeng.</>;
                           if (hp >= 30) return <> Slem var mulig med {hp} hp fordi dere hadde god tilpass og fordeling. Det er vanskelig å melde, men verdt å undersøke når dere har en felles farge og en kort farge.</>;
-                          return <> Slemmen står bare takket være en gunstig fordeling (tilpass og korte farger). Med {hp} hp sammen er utgang det normale, så dere havnet riktig.</>;
+                          return oddsText('utgang');
                         }
                         if (!isGame && bb.score >= 300) {
                           if (hp >= 25) return <> Dere hadde nok til utgang: {hp} hp sammen. Delkontrakt gir mye mindre enn utgang.</>;
-                          if (hp >= 22) return <> Utgang sto takket være tilpass og fordeling. Med {hp} hp er det en vurdering om dere skal melde den.</>;
-                          return <> Utgangen står bare takket være en gunstig fordeling. Med {hp} hp sammen er delkontrakt det normale.</>;
+                          return oddsText('delkontrakt');
                         }
                         return <> Begge står – forskjellen er bare poengene.</>;
                       })()}

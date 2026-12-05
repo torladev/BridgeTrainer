@@ -51,3 +51,14 @@ describe('resten står uansett', () => {
     expect(restStands(kingRight)).toBe(false);
   });
 });
+
+describe('hvor ofte står kontrakten', () => {
+  it('3NT med 23 hp står bare med ruterdamen hos Øst (spill fra mobilen)', async () => {
+    const { contractOdds, honourName } = await import('./analysis');
+    const deal = parseDealPbn('N:Q3.A964.643.K987 AJT82.85.Q7.QT52 K95.QJ3.AKJT2.63 764.KT72.985.AJ4');
+    const o = await contractOdds(deal, '3N', 'S');
+    expect(o.made / o.n).toBeLessThan(0.6);
+    expect(o.key && honourName(o.key.card)).toBe('ruterdamen');
+    expect(o.key?.seat).toBe('E');
+  });
+});
