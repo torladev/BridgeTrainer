@@ -7,7 +7,7 @@ import {
   type Strain,
   SUITS_DESC,
   SUIT_NAME,
-
+  SUIT_SYMBOL,
   goodSuit,
 } from '../engine/cards';
 import { type Call, level, strain, isBid } from '../engine/auction';
@@ -318,6 +318,62 @@ const TWO_NT: Record<string, Rule[]> = {
   '2N-3H': [r('3S', 'Fullfører overføringen', { hp: [20, 21] }, () => true)],
   '2N-3S': [r('4C', 'Fullfører overføringen', { hp: [20, 21] }, () => true)],
 };
+
+// ---------- Videre etter overføring til major (1NT og 2NT) ----------
+// Svarer viser en sidefarge (naturlig, krav), inviterer kvantitativt med 4NT, eller melder slem direkte.
+for (const M of MAJORS) {
+  const n = SUIT_NAME[M];
+  const side = (['C', 'D', ...(M === 'S' ? ['H'] : [])] as Suit[]);
+  const balanced5 = (h: HandInfo) => h.balanced && h.len[M] === 5;
+
+  // Etter 1NT: ny farge på 3-trinnet er naturlig og krav til utgang
+  const t1 = M === 'H' ? '2D' : '2H';
+  const k1 = `1N-${t1}-2${M}`;
+  const last = NT_REBIDS[k1].pop()!; // 3NT (10–15 hp) skal komme sist
+  for (const m of side.filter((x) => x !== 'H'))
+    NT_REBIDS[k1].push(
+      r(`3${m}`, `Naturlig: 5 ${n} og minst 4 ${SUIT_NAME[m]}, 10+ hp, krav til utgang`, { hp: [10, 37], len: { [M]: 5, [m]: 4 }, forcing: true },
+        (h) => h.len[m] >= 4 && h.hp >= 10, `Åpner melder 3${SUIT_SYMBOL[M]} med 3 ${n}, ellers 3NT.`),
+    );
+  NT_REBIDS[k1].push(
+    r('4N', `Kvantitativ: 16–17 hp og 5 ${n}`, { hp: [16, 17], invite: true }, (h) => balanced5(h) && between(h, 16, 17),
+      'Ikke Blackwood: åpner melder 6NT med maksimum, ellers pass.'),
+    last,
+  );
+  for (const m of side.filter((x) => x !== 'H'))
+    NT_REBIDS[`${k1}-3${m}`] = [
+      r(`3${M}`, `Minst 3 ${n}`, { hp: [15, 17], len: { [M]: 3 }, trump: M }, (h) => h.len[M] >= 3),
+      r('3N', `Bare 2 ${n}`, { hp: [15, 17] }, () => true),
+    ];
+
+  // Etter 2NT: ny farge på 4-trinnet er naturlig med slaminteresse
+  const t2 = M === 'H' ? '3D' : '3H';
+  const k2 = `2N-${t2}-3${M}`;
+  TWO_NT[k2] = [
+    r('P', 'Pass: 0–3 hp', { hp: [0, 3] }, (h) => h.hp <= 3),
+    r(`4${M}`, `Utgang: 4–10 hp og minst 6 ${n}`, { hp: [4, 10], len: { [M]: 6 }, trump: M }, (h) => h.len[M] >= 6 && h.hp <= 10),
+    ...side.map((m) =>
+      r(`4${m}`, `Naturlig: 5 ${n} og minst 4 ${SUIT_NAME[m]}, slaminteresse (11+ hp)`, { hp: [11, 37], len: { [M]: 5, [m]: 4 }, forcing: true },
+        (h) => h.len[m] >= 4 && h.hp >= 11,
+        `Krav. Åpner melder 4${SUIT_SYMBOL[M]} med 3 ${n} – da er trumf avtalt, og 4NT etterpå er Blackwood. Uten tilpass melder åpner 4NT.`)),
+    r('4N', `Kvantitativ: 11–12 hp og 5 ${n}`, { hp: [11, 12], invite: true }, (h) => balanced5(h) && between(h, 11, 12),
+      'Ikke Blackwood (trumf er ikke avtalt): åpner melder 6NT med maksimum, ellers pass.'),
+    r('6N', `Lilleslem: 13–15 hp og 5 ${n}`, { hp: [13, 15] }, (h) => balanced5(h) && between(h, 13, 15)),
+    r('3N', `4–10 hp og 5 ${n} – åpner velger`, { hp: [4, 10] }, (h) => between(h, 4, 10),
+      `Åpner melder 4${SUIT_SYMBOL[M]} med 3 ${n}, ellers pass.`),
+  ];
+  for (const m of side)
+    TWO_NT[`${k2}-4${m}`] = [
+      r(`4${M}`, `Tilpass: minst 3 ${n}`, { hp: [20, 21], len: { [M]: 3 }, trump: M }, (h) => h.len[M] >= 3,
+        'Trumf er avtalt. Svarer kan nå spørre etter ess med 4NT (Blackwood).'),
+      r('4N', `Ikke tilpass i ${n}: 2 ${n}`, { hp: [20, 21], invite: true }, () => true,
+        'Ikke Blackwood: svarer melder 6NT med god hånd, ellers pass.'),
+    ];
+  TWO_NT[`${k2}-3N`] = [
+    r(`4${M}`, `Minst 3 ${n}`, { hp: [20, 21], len: { [M]: 3 }, trump: M }, (h) => h.len[M] >= 3),
+    r('P', `Bare 2 ${n}`, { hp: [20, 21] }, () => true),
+  ];
+}
 
 // ---------- Svar på 2♣ (ess-svar) ----------
 const twoClubResponses = (): Rule[] => cfg.twoClubResponses === 'vent' ? [
