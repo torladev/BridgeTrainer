@@ -107,6 +107,48 @@ describe('støtte i minor (spill fra mobilen: 16 + 11 hp, ni kløver, ingen stop
   });
 });
 
+describe('Stayman er ikke kløver (spill fra mobilen: 1NT–2♣–2♥–2♠)', () => {
+  const N = hand('AKJ.T652.QJ.KQJ4');
+  it('Nord med maksimum takker ja til invitten med 3NT, ikke 5♣', () => {
+    const a: Auction = { dealer: 'N', calls: ['1N', 'P', '2C', 'P', '2H', 'P', '2S', 'P'] };
+    expect(chooseCall(a, N).call).toBe('3N');
+  });
+});
+
+describe('videre etter overføring (spill fra mobilen: 2NT–3♦–3♥ med 5-5 i hjerter og kløver)', () => {
+  const S = hand('J.AQJ82.A5.J9864');
+  const after = ['2N', 'P', '3D', 'P', '3H', 'P'];
+  const run = (N: Hand) => {
+    const a: Auction = { dealer: 'N', calls: [] };
+    const deal = { N, S, E: [], W: [] };
+    while (!isFinished(a)) {
+      const seat = toAct(a);
+      a.calls.push(seat === 'N' || seat === 'S' ? chooseCall(a, deal[seat]).call : 'P');
+    }
+    return a;
+  };
+  it('Syd viser kløveren med 4♣ (naturlig, slaminteresse), og budene har forklaring', () => {
+    expect(chooseCall({ dealer: 'N', calls: after }, S).call).toBe('4C');
+    expect(explainCall({ dealer: 'N', calls: [...after, '4C'] }, 6).meaning).toContain('slaminteresse');
+    expect(explainCall({ dealer: 'N', calls: [...after, '4N'] }, 6).meaning).toContain('Kvantitativ');
+  });
+  it('med hjertertilpass: 4♥, så Blackwood og 6♥', () => {
+    const a = run(hand('AK5.K74.KQ7.KQ32'));
+    expect(a.calls.slice(6, 9)).toEqual(['4C', 'P', '4H']);
+    expect(contract(a)?.call).toBe('6H');
+  });
+  it('uten hjertertilpass: 4NT og 6NT – åpner passer aldri på 4♣', () => {
+    const a = run(hand('AK75.K7.KQJ7.KQ3'));
+    expect(a.calls[8]).toBe('4N');
+    expect(contract(a)?.call).toBe('6N');
+  });
+  it('etter 1NT er ny farge på 3-trinnet naturlig og krav', () => {
+    const a: Auction = { dealer: 'N', calls: ['1N', 'P', '2D', 'P', '2H', 'P'] };
+    expect(chooseCall(a, hand('5.AQJ82.A5.J9864')).call).toBe('3C');
+    expect(chooseCall({ ...a, calls: [...a.calls, '3C', 'P'] }, hand('AK5.K74.Q73.KT32')).call).toBe('3H');
+  });
+});
+
 describe('meld på nytt', () => {
   it('går tilbake til før budet ditt og beholder kortene, og gir en anbefalt budrunde', async () => {
     const { rewind, recommendedAuction, makeCall } = await import('./practice');

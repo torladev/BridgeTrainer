@@ -107,6 +107,10 @@ E K D Kn 10 – f.eks. E Kn 10 x x x) og **2♦ Multi når fargen er svakere**.
 - Enkle høyninger: 1♥–2♥ (6–10 hp, 3+ kort), 1♥–3♥ (invitt, 11–12 hp, 4+ kort).
 - Hopp-innmeldinger: siden sperremeldinger er av, tolkes de som **sterke** (intermediære).
 - 1NT-innmelding: 15–18 hp, balansert med stopp i åpningsfargen.
+- Videre etter overføring til major:
+  - Etter 1NT: ny farge på 3-trinnet (1NT–2♦–2♥–3♣) er naturlig, 10+ hp og krav til utgang. 4NT er kvantitativ (16–17 hp).
+  - Etter 2NT: ny farge på 4-trinnet (2NT–3♦–3♥–4♣) er naturlig med slaminteresse (11+ hp). Åpner melder major med 3-korts støtte, ellers 4NT (ikke Blackwood). 4NT direkte er kvantitativ (11–12 hp), 6NT er 13–15 hp.
+  - 4NT er Blackwood først når trumf er avtalt.
 
 Kan endres hvis du finner flere innstillinger i Funbridge.
 
