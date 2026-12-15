@@ -43,6 +43,22 @@ describe('åpningsbud', () => {
   ])('%s → %s', (h, call) => expect(open(h)).toBe(call));
 });
 
+describe('åpning med 11 hp er en grensesak (spill fra mobilen)', () => {
+  const a: Auction = { dealer: 'S', calls: [] };
+  it('1♣ med 11 hp og regelen om 20 = 19 er akseptabelt, med forklaring', () => {
+    const e = evaluateCall(a, hand('K9.765.A82.KJ983'), '1C');
+    expect(e.recommended.call).toBe('P');
+    expect(e.verdict).toBe('warn');
+    expect(e.text).toContain('11 + 5 + 3 = 19');
+  });
+  it('pass med 11 hp der systemet åpner er også akseptabelt', () => {
+    expect(evaluateCall(a, hand('9.A96.Q743.AJT32'), 'P').verdict).toBe('warn');
+  });
+  it('åpning med 10 hp er fortsatt feil', () => {
+    expect(evaluateCall(a, hand('Q9.765.A82.KJ983'), '1C').verdict).toBe('bad');
+  });
+});
+
 describe('svar', () => {
   it('viser 4-korts major over 1♦', () => expect(respond('1D', 'AQ85.KJ4.76.QT93')).toBe('1S'));
   it('limit-høyning over 1♥', () => expect(respond('1H', 'A85.KJ43.Q6.QT93')).toBe('3H'));
