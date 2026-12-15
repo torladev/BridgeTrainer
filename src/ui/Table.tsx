@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { type Deal, type Seat, handInfo, isRed, rankLabel, SUIT_SYMBOL } from '../engine/cards';
+import { ruleOf20 } from '../bidding/system';
+import { cfg } from '../bidding/config';
 
 interface Props {
   deal: Deal;
@@ -103,7 +105,10 @@ export function Table({ deal, dealKey, showHp, children }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const hp = handInfo(deal.S).hp;
+  const info = handInfo(deal.S);
+  const hp = info.hp;
+  // Med 11 hp avgjør fordelingen om du kan åpne, så vis regelen om 20 også
+  const r20 = hp === 11 && cfg.minOpen === '11' ? ruleOf20(info) : null;
   return (
     <div className="rail">
       <div className="felt" ref={felt}>
@@ -121,7 +126,7 @@ export function Table({ deal, dealKey, showHp, children }: Props) {
         )}
         <div className="seat" style={{ left: '50%', top: 'calc(var(--bh) + 6px)', transform: 'translateX(-50%)' }}>Nord · makker</div>
         <div className="seat me" style={{ left: '50%', bottom: 'calc(var(--ch) + 14px)', transform: 'translateX(-50%)' }}>
-          Syd · deg{showHp && <span className="hp">{hp} hp</span>}
+          Syd · deg{showHp && <span className="hp" title={r20 !== null ? 'Regelen om 20: hp + kortene i de to lengste fargene' : undefined}>{hp} hp{r20 !== null && ` · 20-regel: ${r20}`}</span>}
         </div>
         {children}
       </div>

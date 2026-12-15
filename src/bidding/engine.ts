@@ -26,7 +26,7 @@ import {
   strain,
   bidRank,
 } from '../engine/auction';
-import { type Ctx, type Knowledge, type Shows, rulesFor } from './system';
+import { type Ctx, type Knowledge, type Shows, ruleOf20, rulesFor } from './system';
 import { cfg, configVersion } from './config';
 
 export interface Explanation {
@@ -436,6 +436,33 @@ export function evaluateCall(a: Auction, hand: Hand, call: Call): Evaluation {
   const L = callLabel;
   if (call === rec.call) {
     return { call, verdict: 'ok', recommended: rec, yours, text: `${L(call)}: ${rec.meaning.toLowerCase()}. ${rec.detail && !rec.system ? rec.detail.replace(/\.?$/, '. ') : ''}${facts}` };
+  }
+  // Åpning med 11 hp som mangler litt på fordelingskravet: en grensesak, ikke en feil
+  if (ctx.key === '' && rec.call === 'P' && h.hp === 11 && isBid(call) && level(call) === 1 && strain(call) !== 'N' && h.len[strain(call) as Suit] >= 3) {
+    const longest = SUITS_DESC.map((x) => h.len[x]).sort((x, y) => y - x);
+    const rule =
+      cfg.minOpen === '12'
+        ? 'Du har valgt at åpning krever minst 12 hp (Innstillinger), så med 11 hp passer du.'
+        : `Med 11 hp åpner systemet bare med god fordeling: hp + lengdepoeng minst 14, eller regelen om 20 ` +
+          `(hp + antall kort i de to lengste fargene minst 20). Du har ${h.hp} + ${h.lp} = ${h.hp + h.lp} poeng, ` +
+          `og ${h.hp} + ${longest[0]} + ${longest[1]} = ${ruleOf20(h)} etter regelen om 20.`;
+    return {
+      call,
+      verdict: 'warn',
+      recommended: rec,
+      yours,
+      text: `${L(call)} er en grensesak. ${rule} Mange ville åpnet likevel, så det er ingen stor feil. ${facts}`,
+    };
+  }
+  // Pass med 11 hp der systemet åpner på grunn av god fordeling: også en grensesak
+  if (ctx.key === '' && call === 'P' && h.hp === 11 && isBid(rec.call) && level(rec.call) === 1) {
+    return {
+      call,
+      verdict: 'warn',
+      recommended: rec,
+      yours,
+      text: `Pass er en grensesak. Med 11 hp åpner systemet når fordelingen er god (hp + lengdepoeng minst 14, eller regelen om 20: ${ruleOf20(h)} her), så ${L(rec.call)} er litt bedre. ${facts}`,
+    };
   }
   // Også et systembud som passer hånden (men med lavere prioritet)?
   const rules = ctx.contested ? null : rulesFor(ctx.key);
