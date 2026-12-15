@@ -68,6 +68,8 @@ export const ruleOf20 = (h: HandInfo) => {
 };
 
 /** Minst 11 hp. Med 11 hp kreves minst 14 poeng (hp + lengdepoeng) eller regelen om 20. Kan settes til 12 hp. */
+/** Poengkravet for åpning på 1-trinnet, slik det står i budforklaringen. */
+const OPEN_HP = () => (cfg.minOpen === '11' ? '12–21 hp (11 med god fordeling)' : '12–21 hp');
 export const openable = (h: HandInfo) =>
   h.hp >= 12 || (cfg.minOpen === '11' && h.hp === 11 && (h.hp + h.lp >= 14 || ruleOf20(h) >= 20));
 
@@ -102,13 +104,13 @@ const openings = (): Rule[] => [
   r('2N', '20–21 hp, balansert', { hp: [20, 21] }, (h) => h.balanced && between(h, 20, 21)),
   r('1N', '15–17 hp, balansert', { hp: [15, 17] }, (h) => h.balanced && between(h, 15, 17),
     'Kan inneholde en 5-korts major.'),
-  r('1S', '11–21 hp, minst 5 spar', { hp: [11, 21], len: { S: 5 } },
+  r('1S', `${OPEN_HP()}, minst 5 spar`, { hp: [11, 21], len: { S: 5 } },
     (h) => openable(h) && h.len.S >= 5 && h.len.S >= h.len.H),
-  r('1H', '11–21 hp, minst 5 hjerter', { hp: [11, 21], len: { H: 5 } }, (h) => openable(h) && h.len.H >= 5),
-  r('1D', '11–21 hp, minst 4 ruter, ingen 5-korts major', { hp: [11, 21], len: { D: 4 } },
+  r('1H', `${OPEN_HP()}, minst 5 hjerter`, { hp: [11, 21], len: { H: 5 } }, (h) => openable(h) && h.len.H >= 5),
+  r('1D', `${OPEN_HP()}, minst 4 ruter, ingen 5-korts major`, { hp: [11, 21], len: { D: 4 } },
     (h) => openable(h) && minorOpening(h) === 'D',
     'Med lik lengde i minor åpner du 1♦, unntatt med 3-3 (da 1♣).'),
-  r('1C', '11–21 hp, ingen 5-korts major, vanligvis minst 3 kløver', { hp: [11, 21] },
+  r('1C', `${OPEN_HP()}, ingen 5-korts major, vanligvis minst 3 kløver`, { hp: [11, 21] },
     (h) => openable(h) && minorOpening(h) === 'C',
     'Åpnes med lengste minor. Med 3-3 i minor åpner du også 1♣, og med 4-4-3-2 (3♦ og 2♣) kan 1♣ ha bare 2 kløver.'),
   r('2H', `Svak: 5–10 hp og 6 ${cfg.multi ? 'gode ' : ''}hjerter`, { hp: [5, 10], len: { H: 6 } },
