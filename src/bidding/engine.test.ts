@@ -183,6 +183,26 @@ describe('slem i kløver etter 2NT (spill fra mobilen: 21 + 9 hp og ti kløver)'
   });
 });
 
+describe('lang farge etter 2♣-åpning (spill fra mobilen: 7 hjerter og renons i spar)', () => {
+  const N = hand('AKQ543.5.A6.AQJ7');
+  const S = hand('.KQJ8764.Q9.9862');
+  it('3♥ er naturlig, og dere ender i 4♥ i stedet for 3NT', () => {
+    const a: Auction = { dealer: 'N', calls: [] };
+    const deal = { N, S, E: [], W: [] };
+    while (!isFinished(a)) {
+      const seat = toAct(a);
+      a.calls.push(seat === 'N' || seat === 'S' ? chooseCall(a, deal[seat]).call : 'P');
+    }
+    expect(a.calls[6]).toBe('3H');
+    expect(contract(a)?.call).toBe('4H');
+  });
+  it('over makkers 3NT melder du 4♥ med sju gode hjerter', () => {
+    const a: Auction = { dealer: 'N', calls: ['2C', 'P', '2D', 'P', '2S', 'P', '3H', 'P', '3N', 'P'] };
+    expect(chooseCall(a, S).call).toBe('4H');
+    expect(explainCall({ ...a, calls: [...a.calls, '4H'] }, 10).meaning).toContain('lang egen farge');
+  });
+});
+
 describe('meld på nytt', () => {
   it('går tilbake til før budet ditt og beholder kortene, og gir en anbefalt budrunde', async () => {
     const { rewind, recommendedAuction, makeCall } = await import('./practice');

@@ -112,6 +112,8 @@ E K D Kn 10 – f.eks. E Kn 10 x x x) og **2♦ Multi når fargen er svakere**.
   - Etter 2NT: ny farge på 4-trinnet (2NT–3♦–3♥–4♣) er naturlig med slaminteresse (11+ hp). Åpner melder major med 3-korts støtte, ellers 4NT (ikke Blackwood). 4NT direkte er kvantitativ (11–12 hp), 6NT er 13–15 hp.
   - 4NT er Blackwood først når trumf er avtalt.
   - 2NT–3♠ er overføring til kløver (minst 6): svak (0–3 hp, pass på 4♣) eller slaminteresse (9+ hp). Etter 4♣ er kløver avtalt, og 4NT er Blackwood.
+- Etter 2♣-åpning er budgivningen krav til utgang (unntatt når åpner viser 22–23 hp balansert med 2NT). Etter 2♣ – 2♦ – åpners farge viser svarer en farge med minst 5 kort (alltid med 6+), støtter med 3+, eller melder grand.
+- En lang, god major (6+ kort, to av E/K/D, og 7 kort eller en kort farge) gjentas over makkers 3NT med 4 i fargen.
 
 Kan endres hvis du finner flere innstillinger i Funbridge.
 

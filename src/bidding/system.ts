@@ -10,7 +10,7 @@ import {
   SUIT_SYMBOL,
   goodSuit,
 } from '../engine/cards';
-import { type Call, level, strain, isBid } from '../engine/auction';
+import { type Call, bidRank, level, strain, isBid } from '../engine/auction';
 import { cfg } from './config';
 
 export interface Shows {
@@ -590,6 +590,32 @@ function twoClubRebid(): Rule[] {
   return list;
 }
 
+/** Svarers neste bud etter 2♣ – svar – åpners fargebud: vis en lang farge, støtt åpners farge, eller meld grand. */
+function twoClubResponderRebid(rebid: Call): Rule[] | null {
+  if (!isBid(rebid) || strain(rebid) === 'N') return null;
+  const os = strain(rebid) as Suit;
+  const on = SUIT_NAME[os];
+  const above = (x: Strain) => (bidRank(`${level(rebid)}${x}`) > bidRank(rebid) ? level(rebid) : level(rebid) + 1);
+  const list: Rule[] = [];
+  for (const x of ORDER) {
+    if (x === os) continue;
+    const lvl = above(x);
+    if (lvl > 3) continue;
+    list.push(
+      r(`${lvl}${x}`, `Naturlig: minst 5 ${SUIT_NAME[x]}`, { hp: [0, 37], len: { [x]: 5 }, forcing: true },
+        (h) => h.len[x] >= 5 && (h.len[x] >= 6 || h.len[os] < 3),
+        `Krav. Med 6–7 kort kan du gjenta fargen senere, også over 3NT.`),
+    );
+  }
+  list.push(
+    r(`${level(rebid) + 1}${os}`, `Støtte: minst 3 ${on}`, { hp: [0, 37], len: { [os]: 3 }, trump: os, forcing: true },
+      (h) => h.len[os] >= 3, 'Trumf er avtalt. Åpner kan spørre etter ess med 4NT.'),
+  );
+  const nt = level(rebid) === 2 ? '2N' : '3N';
+  list.push(r(nt, `Ingen tilpass og ingen lang farge`, { hp: [0, 37] }, () => true));
+  return list;
+}
+
 /** Alle regler for en situasjon. Returnerer null hvis systemet ikke har avtaler her. */
 export function rulesFor(key: string): Rule[] | null {
   if (key === '') return openings();
@@ -614,6 +640,7 @@ export function rulesFor(key: string): Rule[] | null {
   if (cfg.multi && MULTI[key]) return MULTI[key];
   const parts = key.split('-');
   if (parts.length === 2 && parts[0] === '2C') return twoClubRebid();
+  if (parts.length === 3 && parts[0] === '2C') return twoClubResponderRebid(parts[2]);
   if (parts.length === 2) return openerRebid(parts[0], parts[1]);
   return null;
 }
