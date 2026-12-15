@@ -307,7 +307,9 @@ const TWO_NT: Record<string, Rule[]> = {
     r('3D', 'Overføring: minst 5 hjerter', { hp: [0, 37], len: { H: 5 } }, (h) => h.len.H >= 5 && h.len.H > h.len.S),
     r('3H', 'Overføring: minst 5 spar', { hp: [0, 37], len: { S: 5 } }, (h) => h.len.S >= 5),
     r('3C', 'Stayman: spør etter 4-korts major', { hp: [4, 37], forcing: true }, (h) => h.hp >= 4 && (h.len.H >= 4 || h.len.S >= 4)),
-    r('3S', 'Overføring: minst 6 kløver', { hp: [0, 37], len: { C: 6 } }, (h) => h.len.C >= 6 && h.hp <= 3),
+    r('3S', 'Overføring: minst 6 kløver – svak (0–3 hp) eller slaminteresse (9+ hp)', { hp: [0, 37], len: { C: 6 } },
+      (h) => h.len.C >= 6 && (h.hp <= 3 || h.hp >= 9),
+      'Åpner melder 4♣. Med svak hånd passer du. Med slaminteresse er kløver avtalt som trumf, og 4NT er Blackwood.'),
     r('3N', '4–10 hp, ingen 4-korts major', { hp: [4, 10] }, (h) => between(h, 4, 10)),
     r('P', 'Pass: 0–3 hp', { hp: [0, 3] }, (h) => h.hp <= 3),
   ],
@@ -319,6 +321,11 @@ const TWO_NT: Record<string, Rule[]> = {
   '2N-3D': [r('3H', 'Fullfører overføringen', { hp: [20, 21] }, () => true)],
   '2N-3H': [r('3S', 'Fullfører overføringen', { hp: [20, 21] }, () => true)],
   '2N-3S': [r('4C', 'Fullfører overføringen', { hp: [20, 21] }, () => true)],
+  '2N-3S-4C': [
+    r('P', 'Pass: svak hånd (0–3 hp)', { hp: [0, 3] }, (h) => h.hp <= 3),
+    r('4N', 'Blackwood med kløver som trumf: spør etter nøkkelkort', { hp: [9, 37], trump: 'C' }, (h) => h.hp >= 9,
+      'Dere har minst 29 hp sammen og ti kløver. Mangler dere høyst ett nøkkelkort, melder du 6♣.'),
+  ],
 };
 
 // ---------- Videre etter overføring til major (1NT og 2NT) ----------

@@ -358,7 +358,9 @@ function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
     const r = strain(ctx.partnerLastCall);
     const zeroSuit = cfg.blackwood === '3041' ? 'C' : 'D';
     const opts = r === zeroSuit ? [0, 3] : r === 'C' || r === 'D' ? [1, 4] : [2];
-    const theirs = opts.find((n) => n + mine <= 5) ?? opts[0];
+    // 0 eller 3 (1 eller 4): velg ut fra makkers styrke – en sterk makker har neppe 0 nøkkelkort
+    const possible = opts.filter((n) => n + mine <= 5);
+    const theirs = (possible.length > 1 && ctx.partner.hpMin >= 12 ? Math.max(...possible) : possible[0]) ?? opts[0];
     const missing = 5 - mine - theirs;
     const slam = legalOr(a, makeBid(6, trump));
     if (missing <= 1 && slam) return bid(slam, `Lilleslem i ${SUIT_NAME[trump]}`, `Dere mangler bare ${missing} nøkkelkort.`);
@@ -378,7 +380,12 @@ function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
   }
   // Utgang: 4 i major, 5 i minor med ujevn hånd, ellers 3NT
   const gameCall = trump && isMajor(trump) ? makeBid(4, trump) : trump && !h.balanced ? makeBid(5, trump) : '3N';
-  const inGame = ourContract && bidRank(ourContract) >= bidRank(gameCall);
+  // Er vi i utgang? 3NT, 4 i major eller 5 i minor (4♣ er ikke utgang selv om det er høyere enn 3NT)
+  const isGame = (c: Call) => {
+    const st = strain(c);
+    return level(c) >= (st === 'N' ? 3 : st === 'H' || st === 'S' ? 4 : 5);
+  };
+  const inGame = !!ourContract && (isGame(ourContract) || bidRank(ourContract) >= bidRank(gameCall));
   // Slem: regn med makkers minimum (sikker slem) og maksimum (invitt)
   const majorFit = trump && isMajor(trump) ? trump : undefined;
   const extra = majorFit ? h.lp : 0;
