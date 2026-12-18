@@ -203,6 +203,24 @@ describe('lang farge etter 2♣-åpning (spill fra mobilen: 7 hjerter og renons 
   });
 });
 
+describe('slem med lang minor mot 1NT (spill fra mobilen: 16 + 14 hp og sju kløver)', () => {
+  it('overføring til kløver, Blackwood og 6♣ i stedet for 3NT', () => {
+    const N = hand('AK8.QJ43.A865.QT');
+    const S = hand('QJ4.A6.2.AK97652');
+    const a: Auction = { dealer: 'N', calls: [] };
+    const deal = { N, S, E: [], W: [] };
+    while (!isFinished(a)) {
+      const seat = toAct(a);
+      a.calls.push(seat === 'N' || seat === 'S' ? chooseCall(a, deal[seat]).call : 'P');
+    }
+    expect(a.calls.filter((_, i) => i % 2 === 0)).toEqual(['1N', '2S', '3C', '4N', '5H', '6C', 'P']);
+  });
+  it('svak hånd med lang kløver passer fortsatt på 3♣', () => {
+    const a: Auction = { dealer: 'N', calls: ['1N', 'P', '2S', 'P', '3C', 'P'] };
+    expect(chooseCall(a, hand('84.J6.32.QJ97652')).call).toBe('P');
+  });
+});
+
 describe('meld på nytt', () => {
   it('går tilbake til før budet ditt og beholder kortene, og gir en anbefalt budrunde', async () => {
     const { rewind, recommendedAuction, makeCall } = await import('./practice');
