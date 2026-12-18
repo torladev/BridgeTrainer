@@ -217,6 +217,8 @@ function majorResponses(M: 'H' | 'S'): Rule[] {
 // ---------- Svar på 1NT ----------
 const smolenHand = (h: HandInfo) =>
   h.hp >= 10 && ((h.len.H === 5 && h.len.S === 4) || (h.len.S === 5 && h.len.H === 4));
+/** Slaminteresse med lang minor mot 1NT: god farge og minst 16 poeng (hp + lengdepoeng), altså minst 31 sammen. */
+const minorSlamTry = (h: HandInfo, m: 'C' | 'D') => goodSuit(h, m) && h.hp + h.lp >= 16;
 const ntResponses = (): Rule[] => [
   r('2D', 'Overføring: minst 5 hjerter', { hp: [0, 37], len: { H: 5 } },
     (h) => h.len.H >= 5 && h.len.H > h.len.S && !(cfg.smolen && smolenHand(h)), 'Åpner melder 2♥. Du kan ha alt fra 0 hp.'),
@@ -229,10 +231,12 @@ const ntResponses = (): Rule[] => [
       : 'Åpner svarer 2♦ (ingen major), 2♥ eller 2♠.'),
   ...(cfg.minorTransfers
     ? [
-        r('2S', 'Overføring: minst 6 kløver, svak', { hp: [0, 7], len: { C: 6 } }, (h) => h.len.C >= 6 && h.hp <= 7,
-          'Åpner melder 3♣, og du passer.'),
-        r('2N', 'Overføring: minst 6 ruter, svak', { hp: [0, 7], len: { D: 6 } }, (h) => h.len.D >= 6 && h.hp <= 7,
-          'Åpner melder 3♦, og du passer.'),
+        r('2S', 'Overføring: minst 6 kløver – svak (0–7 hp) eller slaminteresse', { hp: [0, 37], len: { C: 6 } },
+          (h) => h.len.C >= 6 && (h.hp <= 7 || minorSlamTry(h, 'C')),
+          'Åpner melder 3♣. Med svak hånd passer du. Med slaminteresse er kløver avtalt som trumf, og 4NT er Blackwood.'),
+        r('2N', 'Overføring: minst 6 ruter – svak (0–7 hp) eller slaminteresse', { hp: [0, 37], len: { D: 6 } },
+          (h) => h.len.D >= 6 && (h.hp <= 7 || minorSlamTry(h, 'D')),
+          'Åpner melder 3♦. Med svak hånd passer du. Med slaminteresse er ruter avtalt som trumf, og 4NT er Blackwood.'),
       ]
     : [r('2N', 'Invitt: 8–9 hp, ingen 4-korts major', { hp: [8, 9], invite: true }, (h) => between(h, 8, 9),
         'Åpner melder 3NT med maksimum, ellers pass.')]),
@@ -250,6 +254,11 @@ const NT_REBIDS: Record<string, Rule[]> = {
   '1N-2H': [r('2S', 'Fullfører overføringen', { hp: [15, 17] }, () => true)],
   '1N-2S': [r('3C', 'Fullfører overføringen til kløver', { hp: [15, 17] }, () => true)],
   '1N-2N': [r('3D', 'Fullfører overføringen til ruter', { hp: [15, 17] }, () => true)],
+  ...Object.fromEntries((['C', 'D'] as const).map((m) => [`1N-${m === 'C' ? '2S' : '2N'}-3${m}`, [
+    r('P', 'Pass: svak hånd (0–7 hp)', { hp: [0, 7] }, (h) => h.hp <= 7),
+    r('4N', `Blackwood med ${SUIT_NAME[m]} som trumf: spør etter nøkkelkort`, { hp: [8, 37], trump: m }, () => true,
+      `Mangler dere høyst ett nøkkelkort, melder du 6${SUIT_SYMBOL[m]}.`),
+  ]])),
   '1N-2C-2D': [
     r('3H', 'Smolen: 4 hjerter og 5 spar, utgangskrav', { hp: [10, 37], len: { H: 4, S: 5 }, forcing: true },
       (h) => h.hp >= 10 && h.len.H === 4 && h.len.S === 5, 'Åpner melder 3♠ med 3 spar, ellers 3NT.'),
