@@ -62,13 +62,22 @@ function LineView({ play, note, line, title }: { play: PlayState; note: PlayNote
 function Suggestion({ play, note, max = 5 }: { play: PlayState; note: PlayNote; max?: number }) {
   const steps = suggestion(play, note, max);
   const [open, setOpen] = useState(false);
+  const lines = note.lines!;
+  const alt = note.best[note.best.length - 1];
+  const actual = nsTricks(play);
   if (!steps.length) return null;
   return (
     <div className="sugg">
       {open && <LineViewer play={play} note={note} onClose={() => setOpen(false)} />}
-      <p className="sugg-t">Forslag til spill – {(() => { const d = note.lines!.better.ns - note.lines!.yours.ns; return d === 1 ? 'ett stikk mer' : `${d} stikk mer`; })()} enn med kortet du spilte:</p>
+      <p className="sugg-t">
+        Forslag til spill: {cardText(alt)} gir {lines.better.ns} stikk, {cardText(note.card)} gir {lines.yours.ns} – med perfekt spill fra alle herfra.
+      </p>
       <ol>{steps.map((x, i) => <li key={i}>{x.replace(/^Stikk \d+: /, '')}</li>)}</ol>
-      <p className="why" style={{ margin: '4px 0 0' }}>Begge er regnet med perfekt motspill herfra, så det ekstra stikket kan ikke motspillet ta fra deg.</p>
+      <p className="why" style={{ margin: '4px 0 0' }}>
+        {actual > lines.yours.ns
+          ? `Du fikk ${actual} stikk fordi motspillet gjorde feil senere. Mot beste motspill hadde ${cardText(note.card)} gitt ${lines.yours.ns}, mens ${cardText(alt)} sikrer ${lines.better.ns} uansett hva motspillet gjør.`
+          : 'Begge er regnet med perfekt motspill herfra, så det ekstra stikket kan ikke motspillet ta fra deg.'}
+      </p>
       <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => setOpen(true)}>Vis stikk for stikk</button>
     </div>
   );
