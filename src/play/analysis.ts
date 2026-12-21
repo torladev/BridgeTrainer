@@ -475,14 +475,20 @@ export function explainNote(p: PlayState, n: PlayNote, notes: PlayNote[] = []): 
     return `Rimelig spill – uflaks med fordelingen. ${cardText(n.card)} kostet et stikk akkurat her, fordi analysen ser alle kortene (${best} var bedre med denne fordelingen). ` +
       `Men i ${ok} av ${n.mc.n} tilfeldige fordelinger av motspillernes kort ga ${cardText(n.card)} like mange eller flere stikk, så det var et fornuftig valg.`;
   }
+  const back = recoveredBy(n, notes);
+  const backText = back
+    ? ` ${back.seat === 'W' ? 'Vest' : 'Øst'} gjorde en feil i stikk ${Math.floor(back.index / 4) + 1} (${cardText(back.card)}) og ga deg stikkene tilbake, så det gikk bra denne gangen.`
+    : '';
   if (n.pattern?.kind === 'entry') {
     const hand = n.pattern.hand === 'N' ? 'Nord' : 'deg';
     const handTo = n.pattern.hand === 'N' ? 'blindemann (Nord)' : 'hånden din';
     const first = [...n.best].reverse().find((c) => !(c.suit === n.pattern!.stranded.suit && c.rank === n.pattern!.stranded.rank)) ?? n.best[0];
-    return `Du brukte ${cardText(n.card)} – innkomsten til ${handTo} – for tidlig. Da ble ${cardText(n.pattern.stranded)} stående hos ${hand} uten noen vei tilbake, ` +
-      `og måtte kastes. Spill heller ${cardText(first)} først og ta stikkene i den andre hånden, og bruk ${cardText(n.card)} senere for å komme over og ta ${cardText(n.pattern.stranded)}.`;
+    const stranded = back
+      ? `Med beste motspill ville ${cardText(n.pattern.stranded)} blitt stående hos ${hand} uten noen vei tilbake.${backText}`
+      : `Da ble ${cardText(n.pattern.stranded)} stående hos ${hand} uten noen vei tilbake, og måtte kastes.`;
+    return `Du brukte ${cardText(n.card)} – innkomsten til ${handTo} – for tidlig. ${stranded} ` +
+      `Spill heller ${cardText(first)} først og ta stikkene i den andre hånden, og bruk ${cardText(n.card)} senere for å komme over og ta ${cardText(n.pattern.stranded)}.`;
   }
-  const back = recoveredBy(n, notes);
   const full = tricks({ ...p, plays: p.plays.slice(0, Math.floor(n.index / 4) * 4 + 4) }).completed;
   const trickWon = full.length > Math.floor(n.index / 4) && ['N', 'S'].includes(full[Math.floor(n.index / 4)].winner);
   const wonText = trickWon ? 'Dere vant stikket, men ' : '';
