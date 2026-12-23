@@ -25,25 +25,25 @@ export async function robotPlay(p: PlayState, seat: Seat, level: DefenderLevel):
     return best(legal, await averages({ ...p, shown: undefined }, seat, level === 'lett' ? 4 : 8), level === 'lett' ? 0.8 : 0);
   }
   if (p.plays.length === 0) return robotCard(p, seat);
-  if (seat === 'N' && defending(p)) return partnerCard(p, legal);
+  if (seat === 'N' && defending(p)) return signalling(p, 'N', legal, 12);
   if (level === 'lett' && Math.random() < 0.3) return legal[Math.floor(Math.random() * legal.length)];
   if (level !== 'sterk') return robotCard(p, seat);
   return best(legal, await averages(p, seat, 10));
 }
 
-/** Makker velger det beste kortet, og markerer når det ikke koster noe. */
-async function partnerCard(p: PlayState, legal: Card[]): Promise<Card> {
-  const avg = await averages(p, 'N', 12);
+/** Det beste kortet, eller markeringen når den ikke koster noe. */
+async function signalling(p: PlayState, seat: 'N' | 'S', legal: Card[], samples: number): Promise<Card> {
+  const avg = await averages(p, seat, samples);
   const pick = best(legal, avg);
-  const s = signal(p, 'N');
+  const s = signal(p, seat);
   return s && (avg.get(key(s.card)) ?? 0) >= (avg.get(key(pick)) ?? 0) - 0.05 ? s.card : pick;
 }
 
-/** Hintet i motspill: kortet som er best i snitt når man bare ser det Syd ser. */
+/** Hintet i motspill: kortet som er best i snitt når man bare ser det Syd ser, og som gir makker riktig markering. */
 export async function defenceHint(p: PlayState): Promise<Card> {
   const legal = legalCards(p, 'S');
   if (legal.length === 1) return legal[0];
-  return p.plays.length === 0 ? robotCard(p, 'S') : best(legal, await averages(p, 'S', 16));
+  return p.plays.length === 0 ? robotCard(p, 'S') : signalling(p, 'S', legal, 16);
 }
 
 /** Høyest snitt; ved likhet det laveste kortet. `noise` gir tilfeldige feil på inntil så mange stikk. */

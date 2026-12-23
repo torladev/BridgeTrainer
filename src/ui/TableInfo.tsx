@@ -2,7 +2,7 @@ import { type Seat, SEAT_NAME, SEAT_SHORT, SUIT_SYMBOL, isRed, rankLabel } from 
 import { type Auction, seatAt } from '../engine/auction';
 import { type PlayState, defending, tricks } from '../play/game';
 import { shownBy, shownText } from '../bidding/engine';
-import { signalAt, signalText } from '../play/signals';
+import { readAt, signalAt, signalText } from '../play/signals';
 import { BidText } from './Bid';
 
 const COLS: Seat[] = ['W', 'N', 'E', 'S'];
@@ -12,9 +12,10 @@ export function TableInfo({ auction, p, onClose }: { auction?: Auction; p: PlayS
   const done = tricks(p).completed;
   const last = done[done.length - 1];
   const known = auction ? (['N', 'E', 'W'] as Seat[]).map((s) => ({ s, text: shownText(shownBy(auction, s)) })).filter((x) => x.text) : [];
-  // Makkers markering i siste stikk (bare når dere spiller motspill)
-  const nIndex = last ? (done.length - 1) * 4 + last.cards.findIndex((x) => x.seat === 'N') : -1;
-  const sig = defending(p) && nIndex >= 0 ? signalAt(p, nIndex) : null;
+  // Markeringene i siste stikk (bare når dere spiller motspill)
+  const at = (s: Seat) => (done.length - 1) * 4 + last.cards.findIndex((x) => x.seat === s);
+  const sig = last && defending(p) ? signalAt(p, at('N')) : null;
+  const mine = last && defending(p) ? readAt(p, at('S')) : null;
   return (
     <div className="lift info" onClick={(e) => e.stopPropagation()}>
       <div className="infobody">
@@ -45,7 +46,7 @@ export function TableInfo({ auction, p, onClose }: { auction?: Auction; p: PlayS
                 </span>
               ))}
             </div>
-            <p className="why" style={{ margin: '6px 0 0' }}>{SEAT_NAME[last.cards[0].seat]} spilte ut, {SEAT_NAME[last.winner]} vant.{sig && ` Nord la ${SUIT_SYMBOL[sig.card.suit]}${rankLabel(sig.card.rank)}: ${signalText(sig)}.`}</p>
+            <p className="why" style={{ margin: '6px 0 0' }}>{SEAT_NAME[last.cards[0].seat]} spilte ut, {SEAT_NAME[last.winner]} vant.{sig && ` Nord la ${SUIT_SYMBOL[sig.card.suit]}${rankLabel(sig.card.rank)}: ${signalText(sig)}.`}{mine && ` Du la ${SUIT_SYMBOL[mine.card.suit]}${rankLabel(mine.card.rank)}: ${signalText(mine)}.`}</p>
           </>
         ) : (
           <p className="why" style={{ margin: 0 }}>Ingen stikk er ferdigspilt ennå.</p>

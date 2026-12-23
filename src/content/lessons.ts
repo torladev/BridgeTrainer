@@ -182,7 +182,7 @@ export const LESSONS: Lesson[] = [
       { p: 'En enkel huskeregel: Spiller makker fargen, markerer du oppmuntring. Spiller spillefører fargen, markerer du fordeling. Bruk bare kort som ikke koster stikk – kast aldri et kort du trenger.' },
       { h: 'Andre avtaler' },
       { p: 'Noen spiller lavinter (det omvendte): lavt kort er oppmuntrende, og lavt så høyt viser partall. Andre bruker Lavinthal når de kaster: kastet viser hvilken annen farge de vil ha. Avtal med makker hva dere bruker – i Funbridge står det under innstillingene for markeringer.' },
-      { tip: 'I øvelsen «Motspill» markerer makker for deg, og appen forklarer hva kortet betyr. I gjennomgangen ser du om du kunne markert tydeligere selv.' },
+      { tip: 'I øvelsen «Motspill» markerer makker for deg, og makker leser også kortene dine. Et lavt kort kan få makker til å bytte farge, så tenk deg om før du legger det minste. I gjennomgangen ser du om markeringene stemte med hånden din.' },
     ],
   },
 ];
