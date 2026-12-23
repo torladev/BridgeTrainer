@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { type Seat, SEAT_SHORT } from '../engine/cards';
 import { type Auction, isFinished, seatAt, toAct } from '../engine/auction';
 import type { Evaluation } from '../bidding/engine';
@@ -19,8 +20,11 @@ interface Props {
 export function AuctionBox({ auction, animateFrom, baseDelay, evaluations, onTap }: Props) {
   const offset = COLS.indexOf(auction.dealer);
   const waiting = !isFinished(auction) && toAct(auction) === 'S';
+  // Lange budrunder får ikke plass: hold de siste budene synlige
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [auction.calls.length]);
   return (
-    <div className="auc" style={{ top: 'calc(var(--bh) + 26px)' }} aria-label="Budrunden">
+    <div ref={box} className="auc" style={{ top: 'calc(var(--bh) + 26px)' }} aria-label="Budrunden">
       {COLS.map((s) => (
         <span key={s} className={`h${s === auction.dealer ? ' dealer' : ''}`}>{SEAT_SHORT[s]}</span>
       ))}

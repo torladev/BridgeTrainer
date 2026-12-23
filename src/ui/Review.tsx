@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { type Hand, type Seat, type Strain, SEAT_NAME, SUITS_DESC, SUIT_NAME, SUIT_SYMBOL, handInfo, isRed, rankLabel } from '../engine/cards';
-import { contract, seatAt, strain as strainOf, level as levelOf } from '../engine/auction';
-import { explainCall } from '../bidding/engine';
+import { bidRank, contract, seatAt, strain as strainOf, level as levelOf } from '../engine/auction';
+import { explainCall, shownBy } from '../bidding/engine';
 import { type Session, recommendedAuction } from '../bidding/practice';
 import { type PlayState, nsTricks, trickWinner, tricks as tricksOf } from '../play/game';
 import { type BestContract, type ContractOdds, type Line, contractOdds, honourName, type PlayAnalysis, type PlayNote, bestContract, bestLine, cardText, contractScore, explainNote, explainSafer, planSummary, recoveredBy, suggestion, unlucky } from '../play/analysis';
-import { BidText } from './Bid';
+import { BidText, doubledText } from './Bid';
 import { LineViewer } from './LineViewer';
 
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Feil' } as const;
@@ -123,10 +123,46 @@ interface Props {
   onRewind: (index: number) => void;
 }
 
+/** Motstanderne fikk kontrakten: var det riktig å la dem spille? */
+function Theirs({ call, doubled, declarer, best }: { call: string; doubled: '' | 'X' | 'XX'; declarer: Seat; best: BestContract }) {
+  const st = strainOf(call) as Strain;
+  const lvl = levelOf(call);
+  const dd = best.theirs.find((r) => r.strain === st)?.tricks ?? 0;
+  const need = lvl + 6;
+  const theirScore = contractScore(st, lvl, dd, doubled);
+  // Beste kontrakt dere kunne meldt over: en som står, eller et offer som koster mindre enn deres kontrakt gir
+  const over = best.results
+    .filter((r) => r.strain === 'N' || best.fits.includes(r.strain))
+    .map((r) => {
+      const low = bidRank(`${lvl}${r.strain}`) > bidRank(call) ? lvl : lvl + 1;
+      // Holder stikkene til utgang eller slem, er det den dere ville meldt
+      const game = r.strain === 'N' ? 3 : r.strain === 'H' || r.strain === 'S' ? 4 : 5;
+      const max = r.tricks - 6;
+      const min = Math.max(low, max >= 6 ? max : max >= game ? game : low);
+      return { call: `${min}${r.strain}`, tricks: r.tricks, makes: r.tricks >= min + 6, score: contractScore(r.strain, min, r.tricks, r.tricks >= min + 6 ? '' : 'X'), min };
+    })
+    .filter((r) => r.min <= 7)
+    .sort((a, b) => b.score - a.score)[0];
+  // Et offer må spare noe som monner for å være verdt å nevne
+  const better = over && over.score > -theirScore + (over.makes ? 0 : 90) ? over : undefined;
+  return (
+    <li>
+      <b><BidText call={call} />{doubledText(doubled)} av {SEAT_NAME[declarer]}:</b>{' '}
+      med perfekt spill fra alle tar motstanderne {dd} stikk, så kontrakten {dd >= need ? 'står' : `går ${need - dd} bet`}.{' '}
+      {better
+        ? better.makes
+          ? <>Med alle kortene synlige kunne dere meldt <BidText call={better.call} />, som står med {better.tricks} stikk. Det kan være vanskelig å vite ved bordet.</>
+          : <>Med alle kortene synlige ville <BidText call={better.call} /> kostet mindre, selv doblet og {better.min + 6 - better.tricks} bet. Et slikt offer er vanskelig å finne, så det er ingen feil å passe.</>
+        : 'Selv med alle kortene synlige hadde dere ingen kontrakt som ga mer.'}
+    </li>
+  );
+}
+
 /** Gjennomgang: alle hender, tips, budrunden bud for bud og spilleføringen stikk for stikk. */
 export function Review({ session, play, analysis, onNew, onReplay, onPlay, onShare, shareMsg, onRewind }: Props) {
   const { deal, auction, evaluations } = session;
   const c = contract(auction);
+  const theirs = !!c && (c.declarer === 'E' || c.declarer === 'W');
   const [tab, setTab] = useState<'tips' | 'bud' | 'spill'>('tips');
   const [best, setBest] = useState<BestContract | null>(null);
   const tricks = play ? tricksOf(play).completed : [];
@@ -146,13 +182,13 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
   useEffect(() => {
     setOdds(null);
     const bb = best?.best;
-    if (!bb || !c || bb.call === c.call) return;
+    if (!bb || !c || theirs || bb.call === c.call) return;
     const gameLevel = (st: string) => (st === 'N' ? 3 : st === 'H' || st === 'S' ? 4 : 5);
     const lvl = (x: string) => Number(x[0]);
     const higher = lvl(bb.call) >= 6 ? lvl(c.call) < 6 : lvl(bb.call) >= gameLevel(bb.call.slice(1)) && lvl(c.call) < gameLevel(c.call.slice(1));
     if (!higher) return;
     let live = true;
-    contractOdds(deal, bb.call, bb.declarer).then((o) => live && setOdds(o)).catch(() => {});
+    contractOdds(deal, bb.call, bb.declarer, 20, session.opps ? { E: shownBy(auction, 'E'), W: shownBy(auction, 'W') } : undefined).then((o) => live && setOdds(o)).catch(() => {});
     return () => { live = false; };
   }, [best, deal, c?.call]);
 
@@ -185,7 +221,7 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
     return (
       <div className="badge">
         {c ? <BidText call={c.call} /> : 'Pass'}
-        <small>{c ? `av ${SEAT_NAME[c.declarer]}${play ? ` · ${made} stikk` : ''}` : 'Alle passet'}</small>
+        <small>{c ? `${doubledText(c.doubled).trim()} av ${SEAT_NAME[c.declarer]}${play ? ` · ${made} stikk` : ''}` : 'Alle passet'}</small>
       </div>
     );
   };
@@ -222,7 +258,7 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                 {play && c && (
                   <li>
                     <b>
-                      <BidText call={c.call} /> av {SEAT_NAME[c.declarer]}: {made} stikk –{' '}
+                      <BidText call={c.call} />{doubledText(c.doubled)} av {SEAT_NAME[c.declarer]}: {made} stikk –{' '}
                       {made >= level + 6 ? `kontrakten står${made > level + 6 ? ` med ${made - level - 6} overstikk` : ''}` : `${level + 6 - made} bet`}.
                     </b>{' '}
                     {analysis
@@ -236,7 +272,8 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                       : 'Analyserer spillet …'}
                   </li>
                 )}
-                {c && (play || evs.length > 0) && <li><b>Planen:</b> {planSummary(deal, trump, c.declarer, level)}</li>}
+                {theirs && c && best && <Theirs call={c.call} doubled={c.doubled} declarer={c.declarer} best={best} />}
+                {c && !theirs && (play || evs.length > 0) && <li><b>Planen:</b> {planSummary(deal, trump, c.declarer, level)}</li>}
                 {play && analysis && (
                   analysis.safer === undefined ? (
                     <li className="why">Leter etter sikrere spill …</li>
@@ -258,15 +295,15 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                 ))}
                 {misses.map((m) => (
                   <li key={m.i}>
-                    <b>Du meldte <BidText call={m.call} />, systemet anbefaler <BidText call={m.recommended.call} />.</b> {m.text}
+                    <b>Du meldte <BidText call={m.call} />, systemet anbefaler <BidText call={m.recommended.call} />.</b> {m.text.replace(/^Systemet anbefaler [^.]*\. /, '')}
                   </li>
                 ))}
                 {misses.length === 0 && evs.length > 0 && <li>Alle budene dine stemte med systemet. Bra!</li>}
-                {best?.best && c && (() => {
+                {best?.best && c && !theirs && (() => {
                   const bb = best.best!;
                   const dd = best.results.find((r) => r.strain === trump)?.tricks ?? 0;
                   const need = level + 6;
-                  const ours = contractScore(trump, level, dd);
+                  const ours = contractScore(trump, level, dd, c.doubled);
                   const hp = handInfo(deal.N).hp + handInfo(deal.S).hp;
                   const isGame = (trump === 'N' && level >= 3) || ((trump === 'H' || trump === 'S') && level >= 4) || level >= 5;
                   const pts = (n: number) => (n >= 0 ? `${n} poeng` : `${n}`);
@@ -278,7 +315,7 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                       <BidText call={c.call} /> gir {dd} stikk ({dd >= need ? pts(ours) : `${need - dd} bet, ${ours}`}), mens{' '}
                       <BidText call={bb.call} /> gir {bb.tricks} stikk ({pts(bb.score)}).
                       {dd < need && isGame && hp >= 25 && (
-                        <> Men ved bordet ser ingen alle kortene. <BidText call={c.call} /> gir {contractScore(trump, level, need)} poeng når den står, og med {hp} hp sammen er det riktig å melde utgang – den beites bare med perfekt motspill.</>
+                        <> Men ved bordet ser ingen alle kortene. <BidText call={c.call} /> gir {contractScore(trump, level, need, c.doubled)} poeng når den står, og med {hp} hp sammen er det riktig å melde utgang – den beites bare med perfekt motspill.</>
                       )}
                       {dd < need && !(isGame && hp >= 25) && <> Kontrakten var litt for høy for disse kortene.</>}
                       {(() => {
@@ -323,8 +360,8 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                 })()}
               </ul>
               <div className="acts">
-                {c && !play && <button className="btn brass" onClick={onPlay}>Spill kortene</button>}
-                <button className={`btn${c && !play ? '' : ' brass'}`} onClick={onNew}>Ny hånd</button>
+                {c && !theirs && !play && <button className="btn brass" onClick={onPlay}>Spill kortene</button>}
+                <button className={`btn${c && !theirs && !play ? '' : ' brass'}`} onClick={onNew}>Ny hånd</button>
                 <button className="btn ghost" onClick={onReplay}>Prøv samme hånd igjen</button>
                 <button className="btn ghost" onClick={onShare}>Del spillet</button>
               </div>
@@ -352,7 +389,7 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
           {tab === 'bud' && evs.some((e) => e.verdict !== 'ok') && (() => {
             const rec = recommendedAuction(session);
             const rc = contract(rec);
-            const dd = rc && best ? best.results.find((r) => r.strain === strainOf(rc.call))?.tricks : undefined;
+            const dd = rc && best ? (rc.declarer === 'E' || rc.declarer === 'W' ? best.theirs : best.results).find((r) => r.strain === strainOf(rc.call))?.tricks : undefined;
             const need = rc ? levelOf(rc.call) + 6 : 0;
             return (
               <div className="recauc">
@@ -363,7 +400,7 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                   {rec.calls.map((x, k) => <span key={k} className={seatAt(rec, k) === 'S' ? 'you' : ''}><BidText call={x} /></span>)}
                 </div>
                 <p className="why" style={{ marginTop: 6 }}>
-                  {rc ? <>Dere havner i <BidText call={rc.call} /> av {SEAT_NAME[rc.declarer]}{dd !== undefined && <> – med beste spill {dd} stikk, {dd >= need ? 'kontrakten står' : `${need - dd} bet`}</>}.</> : 'Alle passer.'}
+                  {rc ? <>Budrunden ender i <BidText call={rc.call} />{doubledText(rc.doubled)} av {SEAT_NAME[rc.declarer]}{dd !== undefined && <> – med beste spill {dd} stikk, {dd >= need ? 'kontrakten står' : `${need - dd} bet`}</>}.</> : 'Alle passer.'}
                 </p>
               </div>
             );

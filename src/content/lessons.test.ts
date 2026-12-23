@@ -38,6 +38,13 @@ describe('leksjoner', () => {
     expect(resp('1N', find('8 5.D 10 9 4 3').hand)).toBe('2D');
   });
 
+  it('konkurransebudene stemmer med budmotoren', () => {
+    const over = (dealer: 'E' | 'N', calls: string[], s: string) => chooseCall({ dealer, calls }, parse(s)).call;
+    expect(over('E', ['1D'], find('K D Kn 8 5').hand)).toBe('1S');
+    expect(over('E', ['1D'], find('K D 8 5.E Kn').hand)).toBe('X');
+    expect(over('N', ['1D', '1S'], find('8 5.K D 7 4').hand)).toBe('X');
+  });
+
   it('utspillene stemmer med utspillsreglene', () => {
     const lead = (s: string, trump: 'N' | 'S') => {
       const deal = { N: [], E: [], S: parse(s), W: [] } as unknown as Deal;

@@ -5,7 +5,7 @@ import { THEMES } from '../bidding/practice';
 import { gameToPbn, parseDealPbn } from '../play/pbnExport';
 import { nsTricks } from '../play/game';
 import { type GameRecord, downloadText, shareText } from './history';
-import { BidText } from './Bid';
+import { BidText, doubledText } from './Bid';
 
 interface Props {
   games: GameRecord[];
@@ -71,12 +71,13 @@ export function History({ games, onOpen, onClear }: Props) {
             const need = Number(c.call[0]) + 6;
             result = `${ns} stikk${ns >= need ? (ns > need ? `, +${ns - need}` : ', står') : `, ${need - ns} bet`}`;
           } else if (!c) result = 'Alle passet';
+          else if (c.declarer === 'E' || c.declarer === 'W') result = 'Motstandernes kontrakt';
           else if (g.plays.length) result = `Ikke ferdig: ${Math.floor(g.plays.length / 4)} av 13 stikk spilt`;
           const theme = THEMES.find((t) => t.id === g.theme)?.title ?? '';
           return (
             <li key={g.id} className="game">
               <div className="gmain">
-                <span className="gc">{c ? <BidText call={c.call} /> : 'Pass'}{c && <small> {SEAT_NAME[c.declarer]}</small>}</span>
+                <span className="gc">{c ? <BidText call={c.call} /> : 'Pass'}{c && <small>{doubledText(c.doubled)} {SEAT_NAME[c.declarer]}</small>}</span>
                 <span className="gmeta">{fmtDate(g.date)} · {theme}</span>
                 <span className="gres">{result} · {g.bids.ok} av {g.bids.n} bud riktige</span>
                 {status[g.id] && <span className="gstat">{status[g.id]}</span>}

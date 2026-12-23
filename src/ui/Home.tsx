@@ -7,6 +7,8 @@ export interface Settings {
   zoom: boolean;
   puzzleInstant: boolean;
   defenders: DefenderLevel;
+  /** Motstanderne melder. Av: de passer alltid. */
+  opps: boolean;
 }
 export type Progress = Partial<Record<ThemeId, { n: number; ok: number }>>;
 

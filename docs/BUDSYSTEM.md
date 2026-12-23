@@ -106,7 +106,15 @@ E K D Kn 10 – f.eks. E Kn 10 x x x) og **2♦ Multi når fargen er svakere**.
 - Gjenmeldinger fra åpner etter 1-over-1-svar (revers, hopp, 1NT/2NT-gjenmelding).
 - Enkle høyninger: 1♥–2♥ (6–10 hp, 3+ kort), 1♥–3♥ (invitt, 11–12 hp, 4+ kort).
 - Hopp-innmeldinger: siden sperremeldinger er av, tolkes de som **sterke** (intermediære).
-- 1NT-innmelding: 15–18 hp, balansert med stopp i åpningsfargen.
+- 1NT-innmelding: 15–18 hp, balansert med stopp i åpningsfargen. Makker svarer som på en 1NT-åpning når motstanderne passer.
+- Når motstanderne melder (reglene ligger i `src/bidding/compete.ts`):
+  - Innmelding i farge: 8–17 hp og minst 5 kort på 1-trinnet, 11–17 hp og god farge på 2-trinnet.
+  - Opplysningsdobling: 12+ hp med støtte til de umeldte fargene (13+ på 3-trinnet), eller en sterkere hånd. Svar: 0–8 hp billigst, 9–11 hopp, 12+ utgang.
+  - Dobling av Multi 2♦: 14+ hp, siden åpneren ikke har vist noen farge.
+  - Negativ dobling: 7+ hp og umeldt major. Redobling etter opplysningsdobling: 10+ hp.
+  - Støtte til makkers farge etter innmelding: 6–9 hp på 2-trinnet, 8–12 på 3-trinnet (konkurranse, ikke ren invitt). Åpner går til utgang med 16+ poeng.
+  - Etter at motstanderne har meldt, konkurrerer robotene på 2- og 3-trinnet når siden har minst like mange trumf som stikk de melder.
+  - Bud i motstandernes farge har ingen avtalt betydning.
 - Videre etter overføring til major:
   - Etter 1NT: ny farge på 3-trinnet (1NT–2♦–2♥–3♣) er naturlig, 10+ hp og krav til utgang. 4NT er kvantitativ (16–17 hp).
   - Etter 2NT: ny farge på 4-trinnet (2NT–3♦–3♥–4♣) er naturlig med slaminteresse (11+ hp). Åpner melder major med 3-korts støtte, ellers 4NT (ikke Blackwood). 4NT direkte er kvantitativ (11–12 hp), 6NT er 13–15 hp.
@@ -132,5 +140,6 @@ Under **Innstillinger** kan du endre noen avtaler. Standard er oppsettet over.
 | Smolen | På | Av: med 5-4 i major brukes overføring |
 | Svar på 2♣ | Ess-svar | 2♦ venter, naturlig med 8+ hp og god femkortsfarge |
 | Blackwood | 30/41 | 14/30 |
+| Motstanderne melder | På: Øst og Vest melder etter samme system | Av: de har svake kort og passer alltid |
 
 Valgene gjelder dine bud, robotenes bud og forklaringene.
