@@ -17,7 +17,7 @@ export function recordToPbn(g: GameRecord, board: number): string {
   const deal = parseDealPbn(g.deal);
   const auction = { dealer: g.dealer, calls: g.calls };
   const c = contract(auction);
-  const play = c && g.plays.length ? { deal, trump: c.call[1] as never, declarer: c.declarer, plays: g.plays } : null;
+  const play = c && g.plays.length === 52 ? { deal, trump: c.call[1] as never, declarer: c.declarer, plays: g.plays } : null;
   return gameToPbn({ date: g.date, board, deal, auction, play });
 }
 
@@ -71,6 +71,7 @@ export function History({ games, onOpen, onClear }: Props) {
             const need = Number(c.call[0]) + 6;
             result = `${ns} stikk${ns >= need ? (ns > need ? `, +${ns - need}` : ', står') : `, ${need - ns} bet`}`;
           } else if (!c) result = 'Alle passet';
+          else if (g.plays.length) result = `Ikke ferdig: ${Math.floor(g.plays.length / 4)} av 13 stikk spilt`;
           const theme = THEMES.find((t) => t.id === g.theme)?.title ?? '';
           return (
             <li key={g.id} className="game">
@@ -81,7 +82,7 @@ export function History({ games, onOpen, onClear }: Props) {
                 {status[g.id] && <span className="gstat">{status[g.id]}</span>}
               </div>
               <div className="acts">
-                <button className="btn" onClick={() => onOpen(g)}>Gjennomgang</button>
+                <button className="btn" onClick={() => onOpen(g)}>{c && !played && g.plays.length > 0 ? 'Spill videre' : 'Gjennomgang'}</button>
                 <button className="btn ghost" onClick={() => share(g, i)}>Del</button>
               </div>
             </li>

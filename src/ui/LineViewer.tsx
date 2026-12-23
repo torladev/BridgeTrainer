@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { type Seat, SEAT_NAME, SUIT_SYMBOL, isRed, rankLabel } from '../engine/cards';
 import { type PlayState, nsTricks } from '../play/game';
 import { type PlayNote, cardText, lineSteps } from '../play/analysis';
+import { useBackCloses } from './nav';
 
 const POS: Record<Seat, React.CSSProperties> = {
   N: { left: '50%', top: 8, transform: 'translateX(-50%)' },
@@ -15,6 +16,7 @@ export function LineViewer({ play, note, onClose }: { play: PlayState; note: Pla
   const [which, setWhich] = useState<'better' | 'yours'>('better');
   const [k, setK] = useState(0);
   const steps = lineSteps(play, note, which);
+  useBackCloses(onClose);
   useEffect(() => setK(0), [which]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

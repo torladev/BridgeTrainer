@@ -20,8 +20,39 @@ export interface GameRecord {
 export const MAX_GAMES = 100;
 
 export function upsertGame(list: GameRecord[], g: GameRecord): GameRecord[] {
-  const rest = list.filter((x) => x.id !== g.id);
-  return [g, ...rest].slice(0, MAX_GAMES);
+  if (list.some((x) => x.id === g.id)) return list.map((x) => (x.id === g.id ? g : x));
+  return [g, ...list].slice(0, MAX_GAMES);
+}
+
+/** Spillet som ligger på bordet nå. Lagres for hvert kort, så ingenting går tapt når siden lukkes. */
+export interface CurrentGame {
+  id: string;
+  theme: ThemeId;
+  seed: number;
+  dealer: Seat;
+  deal: string; // PBN
+  calls: Call[];
+  /** Kortene som er spilt, eller null når kortspillet ikke har begynt. */
+  plays: PlayedCard[] | null;
+  retry: boolean;
+}
+
+const CURRENT = 'bt-current';
+
+export function loadCurrent(): CurrentGame | null {
+  try {
+    return JSON.parse(localStorage.getItem(CURRENT) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+export function saveCurrent(g: CurrentGame) {
+  try {
+    localStorage.setItem(CURRENT, JSON.stringify(g));
+  } catch {
+    /* lagring er ikke tilgjengelig */
+  }
 }
 
 /** Deler teksten med telefonens delingsmeny, eller kopierer den. Returnerer hva som skjedde. */

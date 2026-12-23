@@ -13,6 +13,8 @@ export type Progress = Partial<Record<ThemeId, { n: number; ok: number }>>;
 interface Props {
   progress: Progress;
   onStart: (t: ThemeId) => void;
+  /** Fortsett spillet som ligger på bordet, eller null når det ikke er noe å fortsette på. */
+  resume: (() => void) | null;
   games: number;
   onHistory: () => void;
   puzzles: { solved: number; total: number };
@@ -21,7 +23,28 @@ interface Props {
   onGo: (v: 'puzzles' | 'leads' | 'lessons' | 'settings') => void;
 }
 
-export function Home({ progress, onStart, games, onHistory, puzzles, leads, lessons, onGo }: Props) {
+/** Hvor mange av hvor mange, med strek. Tom før du har begynt. */
+function Score({ done, of, unit }: { done: number; of: number; unit: string }) {
+  if (!of) return null;
+  return (
+    <span className="score">
+      <small>{done} av {of} {unit}</small>
+      <span className="meter"><i style={{ width: `${Math.round((done / of) * 100)}%` }} /></span>
+    </span>
+  );
+}
+
+function Tile({ title, desc, onClick, children }: { title: string; desc: string; onClick: () => void; children?: React.ReactNode }) {
+  return (
+    <button className="tile" onClick={onClick}>
+      <h3>{title}</h3>
+      <p>{desc}</p>
+      {children}
+    </button>
+  );
+}
+
+export function Home({ progress, onStart, resume, games, onHistory, puzzles, leads, lessons, onGo }: Props) {
   const total = Object.values(progress).reduce((a, p) => ({ n: a.n + (p?.n ?? 0), ok: a.ok + (p?.ok ?? 0) }), { n: 0, ok: 0 });
   return (
     <section className="view" id="v-home">
@@ -30,59 +53,48 @@ export function Home({ progress, onStart, games, onHistory, puzzles, leads, less
           <div>
             <h1>Øv på bridge</h1>
             <p>
-              Du sitter Syd med en robot som makker. Trykk på et bud for å se hva det betyr før du melder, og spill kortene etterpå.
+              By og spill en hel hånd med en robot som makker, og se gjennomgangen etterpå.
               {total.n > 0 && ` Så langt har ${total.ok} av ${total.n} bud stemt med systemet.`}
             </p>
           </div>
-          <button className="btn brass" onClick={() => onStart('blandet')}>Del ut ny hånd</button>
+          <div className="acts">
+            {resume && <button className="btn brass" onClick={resume}>Fortsett spillet</button>}
+            <button className={`btn ${resume ? 'onfelt' : 'brass'}`} onClick={() => onStart('blandet')}>Del ut ny hånd</button>
+          </div>
         </div>
       </div>
-      {THEMES.map((t) => {
-        const p = progress[t.id];
-        const pct = p && p.n ? Math.round((p.ok / p.n) * 100) : 0;
-        return (
-          <button key={t.id} className="tile" onClick={() => onStart(t.id)}>
-            <span className="ic bk" />
-            <h3>{t.title}</h3>
-            <p>{t.desc}{p?.n ? ` ${p.ok} av ${p.n} riktige.` : ''}</p>
-            <span className="meter"><i style={{ width: `${pct}%` }} /></span>
-          </button>
-        );
-      })}
-      <button className="tile" onClick={() => onStart('blandet')}>
-        <span className="ic bk" />
-        <h3>Spill hele spill</h3>
-        <p>By og spill kortene. Etterpå ser du hvilke kort som kostet stikk.</p>
-      </button>
-      <button className="tile" onClick={() => onGo('puzzles')}>
-        <span className="ic bk" />
-        <h3>Spilleføringsoppgaver</h3>
-        <p>Finn planen: trumfe tapere, maske, holde tilbake. {puzzles.solved} av {puzzles.total} løst.</p>
-        <span className="meter"><i style={{ width: `${Math.round((puzzles.solved / puzzles.total) * 100)}%` }} /></span>
-      </button>
-      <button className="tile" onClick={() => onGo('leads')}>
-        <span className="ic bk" />
-        <h3>Utspill</h3>
-        <p>Du har utspillet mot motstandernes kontrakt.{leads.n ? ` ${leads.ok} av ${leads.n} beste utspill.` : ''}</p>
-        <span className="meter"><i style={{ width: `${leads.n ? Math.round((leads.ok / leads.n) * 100) : 0}%` }} /></span>
-      </button>
-      <button className="tile" onClick={() => onGo('lessons')}>
-        <span className="ic bk" />
-        <h3>Leksjoner</h3>
-        <p>Korte leksjoner om bud, spilleplan og utspill. {lessons.read} av {lessons.total} lest.</p>
-        <span className="meter"><i style={{ width: `${Math.round((lessons.read / lessons.total) * 100)}%` }} /></span>
-      </button>
-      <button className="tile" onClick={onHistory}>
-        <span className="ic bk" />
-        <h3>Tidligere spill</h3>
-        <p>{games ? `${games} spill lagret. Se gjennomgangen igjen, eller del et spill.` : 'Spillene du spiller, lagres her.'}</p>
-      </button>
-      <button className="tile" onClick={() => onGo('settings')}>
-        <span className="ic bk" />
-        <h3>Innstillinger</h3>
-        <p>Motstandernes nivå, budsystem og hjelp.</p>
-      </button>
-      <p className="foot">Budsystem: 5-korts major, 1NT 15–17, sterk 2♣, Multi 2♦ – som i Funbridge-innstillingene dine.</p>
+
+      <div className="group">
+        <h2><span aria-hidden="true">♠</span> By</h2>
+        {THEMES.filter((t) => t.id !== 'blandet').map((t) => (
+          <Tile key={t.id} title={t.title} desc={t.desc} onClick={() => onStart(t.id)}>
+            <Score done={progress[t.id]?.ok ?? 0} of={progress[t.id]?.n ?? 0} unit="riktige" />
+          </Tile>
+        ))}
+      </div>
+
+      <div className="group">
+        <h2><span className="red" aria-hidden="true">♥</span> Spill</h2>
+        <Tile title="Spilleføring" desc="Oppgaver der du finner planen." onClick={() => onGo('puzzles')}>
+          <Score done={puzzles.solved} of={puzzles.total} unit="løst" />
+        </Tile>
+        <Tile title="Utspill" desc="Velg det første kortet i motspill." onClick={() => onGo('leads')}>
+          <Score done={leads.ok} of={leads.n} unit="beste utspill" />
+        </Tile>
+      </div>
+
+      <div className="group">
+        <h2><span className="red" aria-hidden="true">♦</span> Lær</h2>
+        <Tile title="Leksjoner" desc="Bud, spilleplan og utspill." onClick={() => onGo('lessons')}>
+          <Score done={lessons.read} of={lessons.total} unit="lest" />
+        </Tile>
+        <Tile title="Tidligere spill" desc={games ? `${games} spill med gjennomgang.` : 'Spillene dine lagres her.'} onClick={onHistory} />
+      </div>
+
+      <div className="homefoot">
+        <button className="btn ghost" onClick={() => onGo('settings')}>Innstillinger</button>
+        <p className="foot">Budsystem: 5-korts major, 1NT 15–17, sterk 2♣ og Multi 2♦ – som i Funbridge.</p>
+      </div>
       <details className="about">
         <summary>Om appen</summary>
         <p>
