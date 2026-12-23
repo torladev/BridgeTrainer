@@ -361,8 +361,11 @@ Hver fase gir noe du kan bruke med en gang.
   mulige fordelinger av kortene den ikke ser), valg i budsystemet (se BUDSYSTEM.md, avsnitt 7)
   og hjelp.
 
-- **Leksjon om markeringer** (fordeling og oppmuntring, standard «norsk fordeling»). Øvelser kommer
-  med forsvar.
+- **Leksjon om markeringer** (fordeling og oppmuntring, standard «norsk fordeling»).
+- **Motstandere som melder** (innmelding, dobling og konkurranse), med øvelsene «Meld inn» og «De melder inn».
+- **Motspill:** når Øst eller Vest får kontrakten, spiller du Syd med Nord som robotmakker. Makker markerer,
+  roboten som er spillefører ser bare sine to hender, og analysen vurderer kortene dine ut fra det du kunne se.
+  Øvelsen «Motspill» gir helst kontrakter som kan beites.
 
 ## 9. Neste steg
 1. ~~Send skjermbilde av budsystemet i Funbridge~~ – gjort, se BUDSYSTEM.md.

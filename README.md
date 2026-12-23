@@ -19,7 +19,7 @@ npm run build    # bygg til dist/
 - `src/bidding/system.ts` – budsystemet som regler (betydning, hva budet viser, hvilke hender som melder det)
 - `src/bidding/engine.ts` – robotbud, forklaringer og vurdering av dine bud
 - `src/bidding/practice.ts` – øvingstemaer og utdeling
-- `src/play/` – kortspillet, robotenes motspill og analyse med DDS (double dummy-løseren
+- `src/play/` – kortspillet, robotene (motspill, spillefører og makker) og analyse med DDS (double dummy-løseren
   [bridge-dds](https://github.com/bookchris/bridge-dds-js), Apache-2.0, kjører i en bakgrunnstråd)
 - `src/ui/` – bordet, budboksen, spillebordet, gjennomgangen og startsiden
 - `src/sw.js` – lagrer appen på enheten, så den virker uten nett (fillisten fylles inn av `vite.config.ts`)

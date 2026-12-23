@@ -145,9 +145,29 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: 'motspill',
+    title: 'Slik beiter dere kontrakten',
+    summary: 'Tell stikk, og følg fire enkle regler.',
+    practice: { label: 'Øv på motspill', target: 'motspill' },
+    blocks: [
+      { p: 'Omtrent annenhver hånd er det motstanderne som spiller kontrakten. Da er jobben å ta nok stikk til at den går bet. Du ser bare dine egne kort og blindemann – resten må du tenke deg til.' },
+      { h: 'Hvor mange stikk trenger dere?' },
+      { p: 'Mot 3NT trenger dere 5 stikk, mot 4♥ eller 4♠ trenger dere 4, og mot 5♣ eller 5♦ trenger dere 3. Tenk på det før du spiller: Hvor kan de stikkene komme fra?' },
+      { h: 'Fire regler som ofte hjelper' },
+      { p: 'Annenhånd lavt: Når spillefører spiller lavt, og du er neste, legger du som regel lavt. Da må spillefører gjette.' },
+      { p: 'Tredjehånd høyt: Når makker spiller ut et lavt kort, og blindemann legger lavt, spiller du høyt for å vinne stikket eller tvinge ut et høyt kort. Har du to like gode, for eksempel K og D, legger du den laveste.' },
+      { p: 'Dekk en honnør med en honnør: Spiller blindemann damen, og du har kongen, legger du ofte kongen. Da kan makkers knekt eller tier bli god.' },
+      { p: 'Returner makkers farge: Når du kommer inn, er makkers farge et godt valg hvis du ikke ser noe klart bedre.' },
+      { h: 'Bruk budrunden' },
+      { p: 'Har spillefører åpnet 1NT, har spillefører 15–17 hp. Ser du 10 hp hos blindemann og har 8 selv, har makker bare 5–7. Under spillet finner du dette under «Bud og stikk».' },
+      { tip: 'Tell poeng: 40 minus dine, blindemanns og det spillefører har vist. Resten har makker.' },
+    ],
+  },
+  {
     id: 'markeringer',
     title: 'Markeringer i forsvar',
     summary: 'Hva det betyr om du legger det minste eller nest minste kortet.',
+    practice: { label: 'Øv på motspill', target: 'motspill' },
     blocks: [
       { p: 'Når du er motspiller, kan kortene du legger, fortelle makker noe. Det kalles markeringer. Appen bruker standard markeringer, som i Norge ofte kalles «norsk fordeling».' },
       { h: 'Fordelingsmarkering' },
@@ -162,7 +182,7 @@ export const LESSONS: Lesson[] = [
       { p: 'En enkel huskeregel: Spiller makker fargen, markerer du oppmuntring. Spiller spillefører fargen, markerer du fordeling. Bruk bare kort som ikke koster stikk – kast aldri et kort du trenger.' },
       { h: 'Andre avtaler' },
       { p: 'Noen spiller lavinter (det omvendte): lavt kort er oppmuntrende, og lavt så høyt viser partall. Andre bruker Lavinthal når de kaster: kastet viser hvilken annen farge de vil ha. Avtal med makker hva dere bruker – i Funbridge står det under innstillingene for markeringer.' },
-      { tip: 'Øvelser i forsvar, der du spiller motspill og makker markerer, kommer senere. Da får du også tilbakemelding på kortene du legger.' },
+      { tip: 'I øvelsen «Motspill» markerer makker for deg, og appen forklarer hva kortet betyr. I gjennomgangen ser du om du kunne markert tydeligere selv.' },
     ],
   },
 ];

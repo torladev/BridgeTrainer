@@ -357,7 +357,7 @@ function naturalExplain(call: Call, ctx: Ctx, a: Auction, i: number): Explanatio
 }
 
 // ---------- Hva er vist så langt ----------
-function shownText(k: Knowledge): string {
+export function shownText(k: Knowledge): string {
   const parts: string[] = [];
   if (k.hpMin > 0 || k.hpMax < 37) parts.push(k.hpMax >= 30 ? `${k.hpMin}+ hp` : `${k.hpMin}–${k.hpMax} hp`);
   const lens = SUITS_DESC.filter((s) => k.len[s] >= 3).map((s) => `${k.len[s]} ${SUIT_NAME[s]}`);

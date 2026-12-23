@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { type Card, type Seat, SEAT_NAME } from '../engine/cards';
-import { type PlayState, dummyOf, isOver, legalCards, nsTricks, playOutRest, restStands, toPlay, tricks } from '../play/game';
-import { type DefenderLevel, defenderCard } from '../play/defense';
+import { type PlayState, defending, dummyOf, isMine, isOver, legalCards, nsTricks, playOutRest, restStands, toPlay, tricks } from '../play/game';
+import { signalAt, signalText } from '../play/signals';
+import { type DefenderLevel, defenceHint, robotPlay } from '../play/defense';
 import { bestCards, checkClaim } from '../play/analysis';
 import { CardTable } from './CardTable';
 import { Scoreboard } from './Scoreboard';
@@ -22,7 +23,8 @@ interface Props {
   defenders: DefenderLevel;
 }
 
-/** Spillebordet: du spiller både spilleførers og blindemanns kort, robotene spiller motspill. */
+/** Spillebordet. Har dere kontrakten, spiller du både spilleførers og blindemanns kort. I motspill spiller du bare
+ *  Syd, med makker som robot og blindemann åpen etter utspillet. */
 export function PlayView({ initial, help, contractCall, doubled = '', onDone, onProgress, zoom, auction, defenders }: Props) {
   const [p, setP] = useState<PlayState>(initial);
   const [collected, setCollected] = useState(() => tricks(initial).completed.length);
@@ -41,19 +43,31 @@ export function PlayView({ initial, help, contractCall, doubled = '', onDone, on
   const over = isOver(p);
   const seat = toPlay(p);
   const standing = !over && !waiting && !auto && !claim && restStands(p);
-  const userTurn = !over && !waiting && !standing && (seat === 'N' || seat === 'S');
+  const nsLeads = t.leader === 'N' || t.leader === 'S';
+  const userTurn = !over && !waiting && !standing && isMine(p, seat);
   const legal = userTurn ? legalCards(p, seat) : [];
   const declarer = p.declarer;
   const dummy = dummyOf(p);
+  const def = defending(p);
 
   const play = (s: Seat, card: Card) => {
     setHint([]);
     setP((old) => ({ ...old, plays: [...old.plays, { seat: s, card }] }));
   };
 
+  // Makkers markering i stikket som ligger på bordet
+  const signalNote = (() => {
+    if (!def || !help) return undefined;
+    for (let i = collected * 4; i < p.plays.length; i++) {
+      const s = p.plays[i].seat === 'N' ? signalAt(p, i) : null;
+      if (s) return signalText(s);
+    }
+    return undefined;
+  })();
+
   // Angre: ta tilbake ditt siste kort (og robotenes kort etter det)
   const lastMine = (() => {
-    for (let i = p.plays.length - 1; i >= 0; i--) if (p.plays[i].seat === 'N' || p.plays[i].seat === 'S') return i;
+    for (let i = p.plays.length - 1; i >= 0; i--) if (isMine(p, p.plays[i].seat)) return i;
     return -1;
   })();
   const undo = () => {
@@ -69,8 +83,9 @@ export function PlayView({ initial, help, contractCall, doubled = '', onDone, on
   // Samle inn stikket etter en kort pause. Når appen spiller for deg, venter den på at du trykker.
   useEffect(() => {
     if (!waiting || auto) return;
-    const id = setTimeout(() => setCollected(completed), 1000);
+    const id = setTimeout(() => setCollected(completed), signalNote ? 2200 : def ? 1300 : 1000);
     return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, completed, auto]);
   const nextTrick = () => { if (waiting) setCollected(completed); };
 
@@ -95,7 +110,7 @@ export function PlayView({ initial, help, contractCall, doubled = '', onDone, on
       setHint([]);
       setP(playOutRest(p));
       setCollected(13);
-      setClaimed(`Resten står uansett: dere får ${left === 1 ? 'det siste stikket' : `de ${left} siste stikkene`}.`);
+      setClaimed(`Resten står uansett: ${nsLeads ? 'dere' : 'de'} får ${left === 1 ? 'det siste stikket' : `de ${left} siste stikkene`}.`);
     }, 900);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -104,10 +119,10 @@ export function PlayView({ initial, help, contractCall, doubled = '', onDone, on
   // Robotene spiller, og «spill resten» bruker beste kort
   useEffect(() => {
     if (over || waiting) return;
-    if (seat === 'E' || seat === 'W') {
+    if (!isMine(p, seat)) {
       let live = true;
       const started = Date.now();
-      defenderCard(p, seat, defenders).then((card) => {
+      robotPlay(p, seat, defenders).then((card) => {
         const wait = Math.max(0, 650 - (Date.now() - started));
         setTimeout(() => live && play(seat, card), wait);
       });
@@ -115,7 +130,8 @@ export function PlayView({ initial, help, contractCall, doubled = '', onDone, on
     }
     if (auto) {
       let live = true;
-      bestCards(p).then((cs) => live && setTimeout(() => live && play(seat, cs[0]), 650));
+      const next = def ? defenceHint(p) : bestCards(p).then((cs) => cs[0]);
+      next.then((c) => live && setTimeout(() => live && play(seat, c), 650));
       return () => { live = false; };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -127,20 +143,24 @@ export function PlayView({ initial, help, contractCall, doubled = '', onDone, on
   const need = level + 6;
   const outcome = (total: number) => (total > need ? `+${total - need}` : total === need ? 'står' : `${need - total} bet`);
   const status = standing
-    ? 'Resten står uansett – dere får de siste stikkene …'
+    ? `Resten står uansett – ${nsLeads ? 'dere' : 'de'} får de siste stikkene …`
     : auto && waiting
     ? 'Trykk på bordet for neste stikk'
+    : over && def
+    ? `${claimed ? claimed + ' ' : ''}Ferdig: ${ew >= need ? `de tok ${ew} stikk, og kontrakten står` : `${need - ew} bet – dere beitet kontrakten`}.`
     : over
     ? ns >= need
       ? `${claimed ? claimed + ' ' : ''}Ferdig: ${ns} stikk – kontrakten står${ns > need ? ` med ${ns - need} overstikk` : ''}.`
       : `${claimed ? claimed + ' ' : ''}Ferdig: ${ns} stikk – ${need - ns} bet.`
     : userTurn
-      ? `Din tur: spill fra ${SEAT_NAME[seat]}${seat === dummy ? ' (blindemann)' : ''}`
-      : `${SEAT_NAME[seat]} tenker …`;
+      ? def
+        ? p.plays.length ? 'Din tur' : 'Din tur: spill ut det første kortet'
+        : `Din tur: spill fra ${SEAT_NAME[seat]}${seat === dummy ? ' (blindemann)' : ''}`
+      : `${SEAT_NAME[seat === dummy ? declarer : seat]} tenker …`;
 
   return (
     <section className="view" id="v-play">
-      <CardTable zoom={zoom} turn={over || waiting ? null : seat} p={p} collected={collected} active={userTurn && !claim ? seat : null} legal={claim ? [] : legal} hint={hint} faceUp={['N', 'S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined}>
+      <CardTable zoom={zoom} turn={over || waiting ? null : seat} p={p} collected={collected} active={userTurn && !claim ? seat : null} legal={claim ? [] : legal} hint={hint} note={signalNote} faceUp={!def ? ['N', 'S'] : p.plays.length ? ['S', dummy] : ['S']} onPlay={play} onTap={auto && waiting ? nextTrick : undefined}>
         {claim && (
           <div className="sheet claim" role="dialog" aria-label="Krev stikk" style={{ bottom: 'calc(var(--ch) + 40px)' }}>
             {claim.msg ? (
@@ -175,7 +195,7 @@ export function PlayView({ initial, help, contractCall, doubled = '', onDone, on
       <div className="playbar">
         <div className="pinfo">
           <span className="pcontract"><BidText call={contractCall} />{doubledText(doubled)} {SEAT_NAME[declarer]}</span>
-          <Scoreboard ns={ns} ew={ew} need={need} />
+          <Scoreboard ns={ns} ew={ew} need={need} defending={def} />
         </div>
         <p className="pstatus">{status}</p>
         <div className="acts">
@@ -191,8 +211,8 @@ export function PlayView({ initial, help, contractCall, doubled = '', onDone, on
             </>
           ) : (
             <>
-              {help && <button className="btn ghost" disabled={!userTurn} onClick={() => bestCards(p).then(setHint)}>Hint</button>}
-              <button className="btn ghost" disabled={!userTurn || !!claim} onClick={() => { setShowInfo(false); setClaim({}); }}>Krev stikk</button>
+              {help && <button className="btn ghost" disabled={!userTurn} onClick={() => (def ? defenceHint(p).then((c) => [c]) : bestCards(p)).then(setHint)}>Hint</button>}
+              {!def && <button className="btn ghost" disabled={!userTurn || !!claim} onClick={() => { setShowInfo(false); setClaim({}); }}>Krev stikk</button>}
               <button className="btn ghost" onClick={() => setAuto(true)}>Spill resten for meg</button>
             </>
           )}

@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { type Card, type Seat, type Suit, SEAT_NAME, SUIT_NAME, SUIT_SYMBOL, isRed, partnerOf, rankLabel } from '../engine/cards';
+import { type Card, type Seat, type Suit, SEAT_NAME, SUITS_DESC, SUIT_NAME, SUIT_SYMBOL, isRed, partnerOf, rankLabel } from '../engine/cards';
 import { type PlayState, tricks } from '../play/game';
 import { sameCard } from '../play/pbn';
 
@@ -20,6 +20,8 @@ interface Props {
   zoom?: boolean;
   /** Hvem som skal spille nå (vises tydelig ved hånden). */
   turn?: Seat | null;
+  /** Kort beskjed ved Nord, for eksempel hva markeringen betyr. */
+  note?: string;
   children?: ReactNode;
 }
 
@@ -27,7 +29,7 @@ const SEATS: Seat[] = ['N', 'E', 'S', 'W'];
 const key = (s: Seat, c: Card) => `${s}${c.suit}${c.rank}`;
 
 /** Filtbordet med alle 52 kort. Kortene glir fra hånden til midten og samles inn av vinneren. */
-export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPlay, onTap, zoom = false, turn = null, children }: Props) {
+export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPlay, onTap, zoom = false, turn = null, note, children }: Props) {
   const felt = useRef<HTMLDivElement>(null);
   const els = useRef(new Map<string, HTMLDivElement>());
   const [size, setSize] = useState({ W: 0, H: 0 });
@@ -61,15 +63,23 @@ export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPl
     felt.current!.style.setProperty('--ch', `${ch}px`);
     felt.current!.style.setProperty('--cw', `${cw}px`);
     felt.current!.style.setProperty('--bh', `${faceUp.includes('N') ? ch : bh}px`);
-    const cx = W / 2;
+    // Blindemann på siden (motspill): fire rader med åpne kort, og stikket flyttes til den andre siden
+    const side = (['E', 'W'] as Seat[]).find((s) => faceUp.includes(s));
+    const dcw = Math.max(30, Math.round(cw * 0.8));
+    const dch = Math.round(dcw * 1.45);
+    const rowH = Math.round(dch * 0.62);
+    felt.current!.style.setProperty('--dh', `${rowH * 3 + dch}px`);
+    const mid = W / 2;
+    const cx = side ? mid + (side === 'E' ? -1 : 1) * Math.min(56, W * 0.16) : mid;
+    const spread = side ? 1.3 : 1.75;
     const cy = H * 0.5;
     const slot: Record<Seat, [number, number, number]> = {
       N: [cx - cw / 2, cy - ch - 2, -3],
       S: [cx - cw / 2, cy + 2, 2],
-      W: [cx - cw * 1.75, cy - ch / 2, -8],
-      E: [cx + cw * 0.75, cy - ch / 2, 7],
+      W: [cx - cw * spread, cy - ch / 2, -8],
+      E: [cx + cw * (spread - 1), cy - ch / 2, 7],
     };
-    const away: Record<Seat, [number, number]> = { N: [cx - cw / 2, -ch * 1.5], S: [cx - cw / 2, H + ch], W: [-cw * 2, cy], E: [W + cw, cy] };
+    const away: Record<Seat, [number, number]> = { N: [mid - cw / 2, -ch * 1.5], S: [mid - cw / 2, H + ch], W: [-cw * 2, cy], E: [W + cw, cy] };
     const playedIdx = new Map<string, number>();
     p.plays.forEach((x, i) => playedIdx.set(key(x.seat, x.card), i));
     const visibleFrom = collected * 4;
@@ -81,7 +91,7 @@ export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPl
         const e = els.current.get(key(s, c));
         if (!e) return;
         const pi = playedIdx.get(key(s, c));
-        let x: number, y: number, r: number, op = 1, sc = 1, w = cw, h = ch;
+        let x: number, y: number, r: number, op = 1, sc = 1, w = cw, h = ch, order = 1;
         if (pi !== undefined) {
           if (pi >= visibleFrom) [x, y, r] = slot[s];
           else {
@@ -93,16 +103,25 @@ export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPl
           const k = i - (remaining.length - 1) / 2;
           if (s === 'S' || (s === 'N' && open)) {
             const step = Math.min(30, (W - 40 - cw) / Math.max(1, remaining.length - 1));
-            x = cx - cw / 2 + k * step;
+            x = mid - cw / 2 + k * step;
             y = s === 'S' ? H - ch - 8 + k * k * 0.35 : 8 + (36 - Math.min(36, k * k)) * 0.25;
             r = s === 'S' ? k * 2.2 : -k * 1.6;
             if (isLegal(s, c)) y += s === 'S' ? -10 : 10;
           } else if (s === 'N') {
             const step = Math.min(12, (W - 120) / 12);
-            x = cx - bw / 2 + k * step;
+            x = mid - bw / 2 + k * step;
             y = 6 + k * k * 0.12;
             r = 180 + k * 1.5;
             w = bw; h = bh;
+          } else if (s === side) {
+            const row = remaining.filter((x2) => x2.suit === c.suit).sort((a, b) => b.rank - a.rank);
+            const step = Math.min(Math.round(dcw * 0.46), (W * 0.5 - dcw) / Math.max(1, row.length - 1));
+            const at = row.findIndex((x2) => sameCard(x2, c));
+            x = s === 'W' ? 8 + at * step : W - 8 - dcw - (row.length - 1 - at) * step;
+            y = H * 0.5 - (rowH * 3 + dch) / 2 + SUITS_DESC.indexOf(c.suit) * rowH;
+            r = 0;
+            w = dcw; h = dch;
+            order = 1 + SUITS_DESC.indexOf(c.suit);
           } else {
             const step = Math.min(7, H / 40);
             y = H * 0.5 - bh / 2 + k * step;
@@ -111,11 +130,12 @@ export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPl
             w = bw; h = bh;
           }
         }
+        e.style.setProperty('--cw', `${w}px`);
         e.style.width = `${w}px`;
         e.style.height = `${h}px`;
         e.style.transform = `translate(${x}px,${y}px) rotate(${r}deg) scale(${sc})`;
         e.style.opacity = String(op);
-        e.style.zIndex = pi !== undefined ? String(20 + (pi % 4)) : '1';
+        e.style.zIndex = pi !== undefined ? String(20 + (pi % 4)) : String(order);
       });
     }
   });
@@ -146,14 +166,16 @@ export function CardTable({ p, collected, active, legal, hint = [], faceUp, onPl
         )}
         {(['N', 'E', 'S', 'W'] as Seat[]).map((s) => {
           const dummy = s === partnerOf(p.declarer) && faceUp.includes(s) ? ' (blindemann)' : '';
-          const text = s === 'S' ? `Syd · deg${dummy}` : `${SEAT_NAME[s]}${dummy}`;
+          const mate = s === 'N' && !['N', 'S'].includes(p.declarer) ? ' · makker' : '';
+          const text = s === 'S' ? `Syd · deg${dummy}` : s === 'N' && note ? `Nord: ${note}` : `${SEAT_NAME[s]}${mate}${dummy}`;
+          const top = faceUp.includes(s) ? 'calc(50% - var(--dh) / 2 - 24px)' : 'calc(50% - 96px)';
           const pos: React.CSSProperties =
-            s === 'W' ? { left: 12, top: 'calc(50% - 96px)' }
-            : s === 'E' ? { right: 12, top: 'calc(50% - 96px)' }
+            s === 'W' ? { left: 12, top }
+            : s === 'E' ? { right: 12, top }
             : s === 'N' ? { left: '50%', top: 'calc(var(--bh) + 16px)', transform: 'translateX(-50%)' }
             : { left: '50%', bottom: 'calc(var(--ch) + 18px)', transform: 'translateX(-50%)' };
           return (
-            <div key={s} className={`seat${turn === s ? ' turn' : ''}`} style={pos}>
+            <div key={s} className={`seat${turn === s ? ' turn' : ''}${s === 'N' && note ? ' note' : ''}`} style={pos}>
               {turn === s && (s === 'N' || s === 'S') && active === s ? `Din tur: ${text}` : text}
             </div>
           );

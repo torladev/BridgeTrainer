@@ -3,7 +3,7 @@ import { type Deal, type Seat, dealCards, handInfo, rng } from '../engine/cards'
 import { type Auction, type Call, contract, isBid, isFinished, level, toAct } from '../engine/auction';
 import { type Evaluation, chooseCall, evaluateCall } from './engine';
 
-export type ThemeId = 'blandet' | 'aapning' | 'svar-farge' | 'svar-1nt' | 'svar-2' | 'innmelding' | 'konkurranse';
+export type ThemeId = 'blandet' | 'aapning' | 'svar-farge' | 'svar-1nt' | 'svar-2' | 'innmelding' | 'konkurranse' | 'motspill';
 
 export interface Theme {
   id: ThemeId;
@@ -20,6 +20,10 @@ export const THEMES: Theme[] = [
   { id: 'innmelding', title: 'Meld inn', desc: 'Motstanderen åpner. Farge, dobling eller pass?' },
   { id: 'konkurranse', title: 'De melder inn', desc: 'Makker åpner, og motstanderen melder.' },
 ];
+
+/** Kortspill der motstanderne har kontrakten. Budrunden er ferdig når du begynner. */
+export const DEFENCE_THEME: Theme = { id: 'motspill', title: 'Motspill', desc: 'De har kontrakten. Prøv å beite den sammen med makker.' };
+export const themeTitle = (id: ThemeId) => [...THEMES, DEFENCE_THEME].find((t) => t.id === id)?.title ?? '';
 
 export interface Session {
   theme: ThemeId;
@@ -73,9 +77,13 @@ function fits(theme: ThemeId, d: Deal, dealer: Seat, opps: boolean, random: () =
       if (!opps) return next() !== 'P' || next('P', 'P') !== 'P';
       const a = bidOut(d, dealer, opps);
       if (!a.calls.some((c, i) => c !== 'P' && NS(toAct({ dealer, calls: a.calls.slice(0, i) })))) return false;
-      // Dere kan ikke spille motspill ennå, så noen av spillene motstanderne vinner budrunden i, hoppes over
+      // Litt færre spill der motstanderne får kontrakten: da melder du som regel lite
       const c = contract(a);
-      return !!c && (NS(c.declarer) || random() < 0.4);
+      return !!c && (NS(c.declarer) || random() < 0.65);
+    }
+    case 'motspill': {
+      const c = contract(bidOut(d, dealer, true));
+      return !!c && !NS(c.declarer) && handInfo(d.S).hp >= 4;
     }
   }
 }
@@ -84,19 +92,35 @@ const DEALER: Partial<Record<ThemeId, Seat>> = { aapning: 'S', innmelding: 'E' }
 
 /** Ny utdeling som passer temaet. `opps`: skal motstanderne melde? */
 export function newSession(theme: ThemeId, seed = Math.floor(Math.random() * 2 ** 31), opps = true): Session {
-  if (theme === 'innmelding' || theme === 'konkurranse') opps = true;
+  if (theme === 'innmelding' || theme === 'konkurranse' || theme === 'motspill') opps = true;
   for (let tries = 0; tries < 20000; tries++, seed++) {
     const random = rng(seed);
     const deal = dealCards(random);
-    const dealer: Seat = theme === 'blandet' ? (opps ? (['N', 'E', 'S', 'W'] as Seat[])[Math.floor(random() * 4)] : random() < 0.5 ? 'N' : 'S') : DEALER[theme] ?? 'N';
-    if (fits(theme, deal, dealer, opps, random)) return advance({ theme, seed, deal, auction: { dealer, calls: [] }, evaluations: {}, opps });
+    const dealer: Seat = theme === 'blandet' || theme === 'motspill' ? (opps ? (['N', 'E', 'S', 'W'] as Seat[])[Math.floor(random() * 4)] : random() < 0.5 ? 'N' : 'S') : DEALER[theme] ?? 'N';
+    if (fits(theme, deal, dealer, opps, random)) return begin({ theme, seed, deal, auction: { dealer, calls: [] }, evaluations: {}, opps });
   }
   throw new Error('Fant ingen passende utdeling');
 }
 
+/** Motspilløvelse: helst en kontrakt dere kan beite, og aldri en helt håpløs. `best` gir stikkene deres med
+ *  perfekt spill fra alle. */
+export async function newDefenceSession(best: (s: Session) => Promise<number>, random: () => number = Math.random): Promise<Session> {
+  let s = newSession('motspill', Math.floor(random() * 2 ** 31));
+  for (let tries = 0; tries < 25; tries++) {
+    const target = 8 - level(contract(s.auction)!.call);
+    const ns = await best(s);
+    if (ns === target || ns === target + 1 || (ns === target - 1 && random() < 0.3)) break;
+    s = newSession('motspill', Math.floor(random() * 2 ** 31));
+  }
+  return s;
+}
+
+/** I motspilløvelsen er hele budrunden ferdig; ellers melder robotene til det er din tur. */
+const begin = (s: Session): Session => (s.theme === 'motspill' ? { ...s, auction: bidOut(s.deal, s.auction.dealer, true) } : advance(s));
+
 /** Spiller av session på nytt med samme kort. */
 export function replay(s: Session): Session {
-  return advance({ ...s, auction: { dealer: s.auction.dealer, calls: [] }, evaluations: {}, retry: true });
+  return begin({ ...s, auction: { dealer: s.auction.dealer, calls: [] }, evaluations: {}, retry: true });
 }
 
 /** Går tilbake til før bud nummer `index` (ditt bud), med samme kort, så du kan melde på nytt. */
@@ -147,7 +171,7 @@ export function restoreSession(theme: ThemeId, seed: number, deal: Deal, dealer:
   const evaluations: Record<number, Evaluation> = {};
   calls.forEach((c, i) => {
     const a: Auction = { dealer, calls: calls.slice(0, i) };
-    if (toAct(a) === 'S') evaluations[i] = evaluateCall(a, deal.S, c);
+    if (toAct(a) === 'S' && theme !== 'motspill') evaluations[i] = evaluateCall(a, deal.S, c);
   });
   return { theme, seed, deal, auction: { dealer, calls: [...calls] }, evaluations, opps };
 }

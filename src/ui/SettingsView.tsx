@@ -45,8 +45,8 @@ export function SettingsView({ settings, onSettings, system, onSystem, onResetSt
 
         <h2>Motstandere</h2>
         <Toggle id="opt-opps" label="Motstanderne melder" desc="På: Øst og Vest åpner, melder inn og dobler etter samme system som deg. Av: de har svake kort og passer alltid, så du kan øve på systemet i ro. Gjelder fra neste hånd." checked={settings.opps} onChange={(v) => onSettings({ ...settings, opps: v })} />
-        <p className="sublabel">Styrke i motspill</p>
-        <p className="why">Gjelder når du spiller kortene. I spilleføringsoppgavene spiller motstanderne alltid perfekt.</p>
+        <p className="sublabel">Hvor godt de spiller kortene</p>
+        <p className="why">Gjelder både når de spiller motspill og når de er spillefører. I spilleføringsoppgavene spiller motstanderne alltid perfekt.</p>
         <Choice name="motstandere" value={settings.defenders} options={DEFENDER_LEVELS} onChange={(v) => onSettings({ ...settings, defenders: v })} />
 
         <h2>Budsystem</h2>

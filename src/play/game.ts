@@ -3,12 +3,22 @@
 import { type Card, type Deal, type Seat, type Strain, type Suit, SUITS_DESC, nextSeat, partnerOf } from '../engine/cards';
 import { type PlayedCard, sameCard } from './pbn';
 
+/** Hva spillerne har vist i budrunden: poeng og minste lengde i fargene. */
+export type Shown = Partial<Record<Seat, { hpMin: number; hpMax: number; len: Record<Suit, number> }>>;
+
 export interface PlayState {
   deal: Deal;
   trump: Strain;
   declarer: Seat;
   plays: PlayedCard[];
+  /** Kjent fra budrunden. Robotene og analysen bruker det når de gjetter på skjulte kort. */
+  shown?: Shown;
 }
+
+/** Spiller Nord/Syd motspill? */
+export const defending = (p: PlayState) => p.declarer === 'E' || p.declarer === 'W';
+/** Hender du spiller kortene fra: begge når dere har kontrakten, bare Syd i motspill. */
+export const isMine = (p: PlayState, seat: Seat) => seat === 'S' || (seat === 'N' && !defending(p));
 
 export const dummyOf = (p: PlayState) => partnerOf(p.declarer);
 export const openingLeader = (p: PlayState) => nextSeat(p.declarer);
@@ -83,6 +93,21 @@ function sequenceTop(cards: Card[]): Card | null {
   return null;
 }
 
+/** Har makker vist en lang farge i budrunden, er den som regel det beste utspillet. */
+function partnerSuitLead(p: PlayState, seat: Seat): { card: Card; reason: string } | null {
+  const len = p.shown?.[partnerOf(seat)]?.len;
+  if (!len) return null;
+  const s = SUITS_DESC.filter((x) => x !== p.trump && len[x] >= 5).sort((a, b) => len[b] - len[a])[0];
+  const cs = s ? bySuit(handOf(p, seat), s) : [];
+  if (!cs.length) return null;
+  const why = 'Makker har meldt fargen, så der har dere trolig stikk å hente.';
+  if (cs.length <= 2) return { card: cs[0], reason: `${why} Med ett eller to kort spiller du ut det høyeste.` };
+  const seq = sequenceTop(cs);
+  if (seq) return { card: seq, reason: `${why} Med en sekvens spiller du ut det øverste kortet.` };
+  if (p.trump !== 'N' && cs[0].rank === 14) return { card: cs[0], reason: `${why} Mot trumf spiller du ut esset, ikke et lavt kort fra esset.` };
+  return { card: cs[cs.length - 1], reason: `${why} Med tre eller flere kort spiller du ut et lavt kort.` };
+}
+
 /** Standardutspill med begrunnelse (det samme robotene bruker). */
 export function leadAdvice(p: PlayState, seat: Seat): { card: Card; reason: string } {
   const hand = handOf(p, seat);
@@ -93,6 +118,8 @@ export function leadAdvice(p: PlayState, seat: Seat): { card: Card; reason: stri
   const fourthText = (cs: Card[]) =>
     cs.length >= 4 ? 'fjerde høyeste' : cs.length === 2 ? 'høyeste fra to kort' : 'lavt fra tre kort';
   if (p.trump === 'N') {
+    const bid = partnerSuitLead(p, seat);
+    if (bid) return bid;
     const s = [...suits].sort((a, b) => bySuit(hand, b).length - bySuit(hand, a).length || hp(b) - hp(a))[0];
     const cs = bySuit(hand, s);
     const seq = sequenceTop(cs);
@@ -100,6 +127,8 @@ export function leadAdvice(p: PlayState, seat: Seat): { card: Card; reason: stri
     return { card: fourthBest(cs), reason: `Mot grand spiller du ut din lengste farge (${name(s)}), ${fourthText(cs)}. Målet er å godspille fargen.` };
   }
   const side = suits.filter((s) => s !== p.trump);
+  const bid = partnerSuitLead(p, seat);
+  if (bid) return bid;
   for (const s of side) {
     const cs = bySuit(hand, s);
     if (cs.length >= 2 && cs[0].rank === 14 && cs[1].rank === 13)
@@ -241,17 +270,18 @@ export function robotCard(p: PlayState, seat: Seat): Card {
   return follow(p, seat);
 }
 
-/** Står resten uansett hva som spilles? Det gjelder når NS skal spille ut til et nytt stikk, motspillet
- *  ikke har trumf igjen, og hvert kort NS har er høyere enn alle kortene motspillet har i samme farge. */
+/** Står resten uansett hva som spilles? Det gjelder når en side skal spille ut til et nytt stikk, den andre siden
+ *  ikke har trumf igjen, og hvert kort utspillersiden har er høyere enn alle kortene den andre har i samme farge. */
 export function restStands(p: PlayState): boolean {
   if (isOver(p)) return false;
   const t = tricks(p);
-  if (t.current.length || (t.leader !== 'N' && t.leader !== 'S')) return false;
-  const def = [...handOf(p, 'E'), ...handOf(p, 'W')];
-  if (p.trump !== 'N' && def.some((c) => c.suit === p.trump)) return false;
+  if (t.current.length) return false;
+  const [mine, theirs]: Seat[][] = t.leader === 'N' || t.leader === 'S' ? [['N', 'S'], ['E', 'W']] : [['E', 'W'], ['N', 'S']];
+  const other = theirs.flatMap((s) => handOf(p, s));
+  if (p.trump !== 'N' && other.some((c) => c.suit === p.trump)) return false;
   const top: Partial<Record<string, number>> = {};
-  for (const c of def) top[c.suit] = Math.max(top[c.suit] ?? 0, c.rank);
-  return [...handOf(p, 'N'), ...handOf(p, 'S')].every((c) => c.rank > (top[c.suit] ?? 0));
+  for (const c of other) top[c.suit] = Math.max(top[c.suit] ?? 0, c.rank);
+  return mine.flatMap((s) => handOf(p, s)).every((c) => c.rank > (top[c.suit] ?? 0));
 }
 
 /** Spiller ut resten av kortene (brukes når resten står): høyeste kort ut, laveste kort ellers. */
