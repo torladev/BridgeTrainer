@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SEAT_NAME } from './engine/cards';
 import { type Call, contract, isFinished, seatAt, toAct } from './engine/auction';
-import { explainCall, explainCandidate, shownBy, shownSoFar } from './bidding/engine';
+import { explainCall, explainCandidate, shownSoFar } from './bidding/engine';
 import { type Session, type ThemeId, themeTitle, makeCall, newDefenceSession, newSession, replay, restoreSession, rewind } from './bidding/practice';
 import { Table } from './ui/Table';
 import { AuctionBox } from './ui/AuctionBox';
@@ -13,7 +13,10 @@ import { usePersisted } from './ui/storage';
 import { PlayView } from './ui/PlayView';
 import { type PlayState, isOver } from './play/game';
 import { type PlayAnalysis, analyse, ddTotal, findSaferPlays } from './play/analysis';
-import type { Strain } from './engine/cards';
+import { tableFor } from './play/table';
+import { EMPTY_BOOK, type Mistake, type MistakeBook, addMistakes, answer, bidMistakes, clearMistakes, inOrder, playMistakes, ready, sessionOf, stillWrong } from './ui/mistakes';
+import { MistakeList } from './ui/MistakeList';
+import { MistakeView } from './ui/MistakeView';
 import { History, recordToPbn } from './ui/History';
 import { type GameRecord, loadCurrent, saveCurrent, shareText, upsertGame } from './ui/history';
 import { useNav } from './ui/nav';
@@ -32,14 +35,6 @@ const currentConfig = (): SystemConfig => ({ ...cfg });
 
 type Info = { kind: 'call' | 'verdict'; index: number } | null;
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Ikke helt' } as const;
-
-/** Kortene på bordet etter budrunden, med det alle har vist. Null når alle passet. */
-function tableFor(s: Session, plays: PlayState['plays']): PlayState | null {
-  const c = contract(s.auction);
-  if (!c) return null;
-  const a = s.auction;
-  return { deal: s.deal, trump: c.call[1] as Strain, declarer: c.declarer, plays, shown: { N: shownBy(a, 'N'), E: shownBy(a, 'E'), S: shownBy(a, 'S'), W: shownBy(a, 'W') } };
-}
 
 /** Spillet som lå på bordet da appen ble lukket. */
 function restoreCurrent(): { session: Session; id: string; live: PlayState | null } | null {
@@ -82,6 +77,46 @@ export default function App() {
   const [puzzleKey, setPuzzleKey] = useState(0);
   const [leadStats, setLeadStats] = usePersisted<{ n: number; ok: number }>('bt-leads', { n: 0, ok: 0 });
   const [lessonsRead, setLessonsRead] = usePersisted<{ ids: string[] }>('bt-lessons', { ids: [] });
+
+  const [book, setBook] = usePersisted<MistakeBook>('bt-mistakes', EMPTY_BOOK);
+  const [round, setRound] = useState<{ key: number; items: Mistake[] } | null>(null);
+  // Første gang: hent feilene i budgivningen fra spillene du alt har i historikken
+  useEffect(() => {
+    if (book.imported) return;
+    const found = games.flatMap((g) => {
+      try { return bidMistakes(sessionOf(g), g.date); } catch { return []; }
+    });
+    setBook((b) => ({ ...addMistakes(b, found), imported: true }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const usable = useMemo(() => book.items.filter(stillWrong), [book.items, system]);
+  const due = ready({ ...book, items: usable });
+  const unscanned = games.filter((g) => g.plays.length === 52 && !book.scanned.includes(g.id));
+  const startMistakes = (all: boolean) => {
+    setRound({ key: Date.now(), items: all ? inOrder(usable) : due });
+    go({ view: 'mistake' });
+  };
+  // Finner feil i kortspillet i ett tidligere spill
+  const scanNext = useRef<string[]>([]);
+  const scanGame = async (): Promise<number | null> => {
+    const g = unscanned.find((x) => !scanNext.current.includes(x.id));
+    if (!g) return null;
+    scanNext.current.push(g.id);
+    let found: Mistake[] = [];
+    try {
+      const s = sessionOf(g);
+      const p = tableFor(s, g.plays)!;
+      const a = await analyse(p);
+      found = playMistakes(s, p, { ...a, safer: await findSaferPlays(p) }, g.date);
+    } catch { /* et spill som ikke lar seg lese, hoppes over */ }
+    setBook((b) => ({ ...addMistakes(b, found), scanned: [g.id, ...b.scanned].slice(0, 300) }));
+    return found.length;
+  };
+
+  // Oversikten kaller denne flere ganger på rad og må alltid få den nyeste
+  const scanRef = useRef(scanGame);
+  scanRef.current = scanGame;
 
   const openPuzzle = (id: string) => { setPuzzleKey((k) => k + 1); go({ view: 'puzzle', id }); };
   const openLesson = (l: Lesson) => {
@@ -127,6 +162,13 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auctionDone, dealKey, play, liveTricks]);
 
+  // Klare feil i budgivningen legges i bunken din. Når du melder på nytt med fasiten kjent, teller det ikke
+  useEffect(() => {
+    if (!session || !auctionDone || session.retry) return;
+    setBook((b) => addMistakes(b, bidMistakes(session, new Date().toISOString())));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auctionDone, dealKey]);
+
   const openGame = (g: GameRecord) => {
     const deal = parseDealPbn(g.deal);
     const s = restoreSession(g.theme, g.seed, deal, g.dealer, g.calls, !!g.opps);
@@ -143,7 +185,7 @@ export default function App() {
     setPlayKey((k) => k + 1);
     setShareMsg('');
     go({ view: p && !over ? 'play' : 'review' });
-    if (p && over) runAnalysis(p);
+    if (p && over) runAnalysis(p, s, g.id);
   };
 
   const shareCurrent = async () => {
@@ -200,19 +242,23 @@ export default function App() {
     if (p === play) return; // samme spill som er analysert fra før
     setPlay(p);
     setAnalysis(null);
-    runAnalysis(p);
+    runAnalysis(p, session!, dealKey);
   };
   // Analysen kommer først; sikrere spill regnes etterpå og legges til
-  const runAnalysis = (p: PlayState) =>
+  const runAnalysis = (p: PlayState, s: Session, id: string) =>
     analyse(p)
       .then((a) => {
         setAnalysis(a);
-        return findSaferPlays(p).then((safer) => setAnalysis((cur) => (cur === a ? { ...a, safer } : cur)));
+        return findSaferPlays(p).then((safer) => {
+          setAnalysis((cur) => (cur === a ? { ...a, safer } : cur));
+          const found = playMistakes(s, p, { ...a, safer }, new Date().toISOString());
+          setBook((b) => ({ ...addMistakes(b, found), scanned: [id, ...b.scanned.filter((x) => x !== id)].slice(0, 300) }));
+        });
       })
       .catch(() => {});
   // Et ferdig spill fra forrige gang trenger ny analyse
   useEffect(() => {
-    if (play) runAnalysis(play);
+    if (play && session) runAnalysis(play, session, dealKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const dealing = useRef(false);
@@ -369,9 +415,19 @@ export default function App() {
             leads={leadStats}
             lessons={{ read: lessonsRead.ids.length, total: LESSONS.length }}
             onGo={(v) => go({ view: v })}
+            mistakes={{ due: due.length, waiting: usable.length - due.length, learned: book.learned.length }}
+            onMistakes={() => startMistakes(false)}
           />
         )}
         {view === 'history' && <History games={games} onOpen={openGame} onClear={() => setGames([])} />}
+        {view === 'mistakes' && (
+          <MistakeList ready={due} waiting={usable.length - due.length} learned={book.learned.length} unscanned={unscanned.length}
+            onStart={startMistakes} onScan={() => scanRef.current()} onClear={() => setBook(clearMistakes)} />
+        )}
+        {view === 'mistake' && (
+          <MistakeView key={round?.key ?? 0} items={round?.items ?? due} zoom={settings.zoom} showHp={settings.showHp}
+            onAnswer={(id, ok) => setBook((b) => answer(b, id, ok))} onHome={() => go({ view: 'home' })} onNewHand={() => start('blandet')} />
+        )}
         {view === 'settings' && <SettingsView settings={settings} onSettings={setSettings} system={system} onSystem={(c) => { setConfig(c); setSystem(c); }} onResetStats={() => { setProgress({}); setLeadStats({ n: 0, ok: 0 }); }} />}
         {view === 'puzzles' && <PuzzleList progress={puzzleProgress} onOpen={(p) => openPuzzle(p.id)} />}
         {view === 'puzzle' && puzzle && (() => {

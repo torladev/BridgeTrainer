@@ -22,7 +22,9 @@ interface Props {
   puzzles: { solved: number; total: number };
   leads: { n: number; ok: number };
   lessons: { read: number; total: number };
-  onGo: (v: 'puzzles' | 'leads' | 'lessons' | 'settings') => void;
+  onGo: (v: 'puzzles' | 'leads' | 'lessons' | 'settings' | 'mistakes') => void;
+  mistakes: { due: number; waiting: number; learned: number };
+  onMistakes: () => void;
 }
 
 /** Hvor mange av hvor mange, med strek. Tom før du har begynt. */
@@ -46,7 +48,7 @@ function Tile({ title, desc, onClick, children }: { title: string; desc: string;
   );
 }
 
-export function Home({ progress, onStart, resume, games, onHistory, puzzles, leads, lessons, onGo }: Props) {
+export function Home({ progress, onStart, resume, games, onHistory, puzzles, leads, lessons, onGo, mistakes, onMistakes }: Props) {
   const total = Object.values(progress).reduce((a, p) => ({ n: a.n + (p?.n ?? 0), ok: a.ok + (p?.ok ?? 0) }), { n: 0, ok: 0 });
   return (
     <section className="view" id="v-home">
@@ -62,6 +64,7 @@ export function Home({ progress, onStart, resume, games, onHistory, puzzles, lea
           <div className="acts">
             {resume && <button className="btn brass" onClick={resume}>Fortsett spillet</button>}
             <button className={`btn ${resume ? 'onfelt' : 'brass'}`} onClick={() => onStart('blandet')}>Del ut ny hånd</button>
+            {mistakes.due > 0 && <button className="btn onfelt" onClick={onMistakes}>Øv på {mistakes.due} feil</button>}
           </div>
         </div>
       </div>
@@ -88,6 +91,9 @@ export function Home({ progress, onStart, resume, games, onHistory, puzzles, lea
 
       <div className="group">
         <h2><span className="red" aria-hidden="true">♦</span> Lær</h2>
+        <Tile title="Feilene dine" desc={mistakes.due ? 'Møt igjen stillingene der du meldte eller spilte feil.' : mistakes.waiting ? 'Ingen å øve på nå. Noen kommer tilbake en annen dag.' : 'Feil du gjør, samles her så du kan prøve igjen.'} onClick={() => onGo('mistakes')}>
+          <Score done={mistakes.learned} of={mistakes.learned + mistakes.due + mistakes.waiting} unit="lært" />
+        </Tile>
         <Tile title="Leksjoner" desc="Bud, spilleplan og utspill." onClick={() => onGo('lessons')}>
           <Score done={lessons.read} of={lessons.total} unit="lest" />
         </Tile>

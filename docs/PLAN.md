@@ -366,6 +366,9 @@ Hver fase gir noe du kan bruke med en gang.
 - **Motspill:** når Øst eller Vest får kontrakten, spiller du Syd med Nord som robotmakker. Makker markerer,
   roboten som er spillefører ser bare sine to hender, og analysen vurderer kortene dine ut fra det du kunne se.
   Øvelsen «Motspill» gir helst kontrakter som kan beites.
+- **Feilene dine:** klare feil i budrunden og kort som var reelle feil ut fra det du kunne se, lagres på enheten.
+  Du møter stillingen igjen, og feilen er lært etter to riktige svar på to forskjellige dager. Uflaks og
+  grensesaker tas ikke med. Feil i tidligere spill hentes fra historikken.
 
 ## 9. Neste steg
 1. ~~Send skjermbilde av budsystemet i Funbridge~~ – gjort, se BUDSYSTEM.md.

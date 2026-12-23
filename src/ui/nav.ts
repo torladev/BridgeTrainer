@@ -1,7 +1,7 @@
 // Navigasjon som følger nettleserens historikk, så tilbake-knappen på mobilen går til forrige skjerm.
 import { useCallback, useEffect, useState } from 'react';
 
-export type View = 'home' | 'bid' | 'play' | 'review' | 'history' | 'puzzles' | 'puzzle' | 'leads' | 'lessons' | 'lesson' | 'settings';
+export type View = 'home' | 'bid' | 'play' | 'review' | 'history' | 'puzzles' | 'puzzle' | 'leads' | 'lessons' | 'lesson' | 'settings' | 'mistakes' | 'mistake';
 export interface Screen {
   view: View;
   /** Hvilken oppgave eller leksjon som er åpen. */
@@ -9,7 +9,7 @@ export interface Screen {
 }
 
 const LEVEL: Record<View, number> = {
-  home: 0, bid: 1, play: 1, history: 1, puzzles: 1, leads: 1, lessons: 1, settings: 1, review: 2, puzzle: 2, lesson: 2,
+  home: 0, bid: 1, play: 1, history: 1, puzzles: 1, leads: 1, lessons: 1, settings: 1, mistakes: 1, mistake: 2, review: 2, puzzle: 2, lesson: 2,
 };
 const HOME: Screen = { view: 'home' };
 

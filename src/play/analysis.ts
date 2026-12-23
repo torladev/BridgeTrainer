@@ -275,6 +275,38 @@ export interface SaferPlay {
 
 const ckey = (c: Card) => `${c.suit}${c.rank}`;
 
+/** Stikkene siden i tur tar med hvert lovlige kort, i hver av fordelingene du ikke kan skille fra hverandre. */
+async function layoutScores(p: PlayState, index: number, samples: number): Promise<Map<string, number[]>> {
+  const { sub, deals } = sampleDeals(p, index, samples);
+  const scores = new Map<string, number[]>();
+  for (const deal of deals) {
+    const ft = await solveBoard(ddsPosition(deal, p.trump, openingLeader(p), sub.plays, tricks(sub).leader));
+    for (const x of expand(ft)) {
+      const k = ckey(x.card);
+      if (!scores.has(k)) scores.set(k, []);
+      scores.get(k)!.push(x.score);
+    }
+  }
+  return scores;
+}
+
+export interface CardAverage {
+  card: Card;
+  /** Stikk siden får i snitt fra her. */
+  avg: number;
+}
+
+/** De lovlige kortene i stillingen, best først, målt over de samme fordelingene som analysen bruker. */
+export async function cardAverages(p: PlayState, samples = 20): Promise<CardAverage[]> {
+  const scores = await layoutScores(p, p.plays.length, samples);
+  return legalCards(p, toPlay(p))
+    .map((card) => {
+      const v = scores.get(ckey(card)) ?? [0];
+      return { card, avg: v.reduce((a, b) => a + b, 0) / v.length };
+    })
+    .sort((a, b) => b.avg - a.avg || a.card.rank - b.card.rank);
+}
+
 /** Leter etter kort som ville gitt flere stikk uansett fordeling (sikkerhetsspill), eller klart bedre sjanser.
  *  For hver beslutning hos Nord/Syd regnes alle lovlige kort i 20 tilfeldige fordelinger med ett DDS-kall per fordeling. */
 export async function findSaferPlays(p: PlayState, samples = 20): Promise<SaferPlay[]> {
@@ -286,16 +318,7 @@ export async function findSaferPlays(p: PlayState, samples = 20): Promise<SaferP
     const before: PlayState = { ...p, plays: p.plays.slice(0, i) };
     const legal = legalCards(before, seat);
     if (legal.length < 2) continue;
-    const { sub, deals } = sampleDeals(p, i, samples);
-    const scores = new Map<string, number[]>();
-    for (const deal of deals) {
-      const ft = await solveBoard(ddsPosition(deal, p.trump, openingLeader(p), sub.plays, tricks(sub).leader));
-      for (const x of expand(ft)) {
-        const k = ckey(x.card);
-        if (!scores.has(k)) scores.set(k, []);
-        scores.get(k)!.push(x.score);
-      }
-    }
+    const scores = await layoutScores(p, i, samples);
     const mine = scores.get(ckey(card));
     if (!mine) continue;
     let best: SaferPlay | null = null;
@@ -436,7 +459,8 @@ export async function analyse(p: PlayState): Promise<PlayAnalysis> {
 /** Tommelfingerregelen for motspill som passer til feilen, hvis det finnes en. */
 function defenceTip(p: PlayState, n: PlayNote, t: ReturnType<typeof tricks>): string {
   const alt = n.best[n.best.length - 1];
-  if (!alt) return '';
+  // Er kort i flere farger like gode, passer ingen av reglene
+  if (!alt || n.best.some((c) => c.suit !== alt.suit)) return '';
   const pos = t.current.length;
   if (!pos) {
     const partnerSuit = t.completed.find((x) => x.cards[0].seat === 'N')?.cards[0].card.suit;
