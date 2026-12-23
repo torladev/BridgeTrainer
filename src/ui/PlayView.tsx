@@ -14,20 +14,26 @@ interface Props {
   help: boolean;
   contractCall: string;
   onDone: (p: PlayState) => void;
+  /** Kalles for hvert kort, så spillet kan fortsette der det var. */
+  onProgress: (p: PlayState) => void;
   zoom: boolean;
   auction?: Auction;
   defenders: DefenderLevel;
 }
 
 /** Spillebordet: du spiller både spilleførers og blindemanns kort, robotene spiller motspill. */
-export function PlayView({ initial, help, contractCall, onDone, zoom, auction, defenders }: Props) {
+export function PlayView({ initial, help, contractCall, onDone, onProgress, zoom, auction, defenders }: Props) {
   const [p, setP] = useState<PlayState>(initial);
-  const [collected, setCollected] = useState(0);
+  const [collected, setCollected] = useState(() => tricks(initial).completed.length);
   const [hint, setHint] = useState<Card[]>([]);
   const [auto, setAuto] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [claim, setClaim] = useState<null | { checking?: number; msg?: string }>(null);
   const [claimed, setClaimed] = useState<string | null>(null);
+  useEffect(() => {
+    onProgress(p);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p]);
   const t = tricks(p);
   const completed = t.completed.length;
   const waiting = completed > collected; // stikket vises før det samles inn

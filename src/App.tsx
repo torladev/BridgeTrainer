@@ -11,16 +11,17 @@ import { Home, type Progress, type Settings } from './ui/Home';
 import { BidText } from './ui/Bid';
 import { usePersisted } from './ui/storage';
 import { PlayView } from './ui/PlayView';
-import type { PlayState } from './play/game';
+import { type PlayState, isOver } from './play/game';
 import { type PlayAnalysis, analyse, findSaferPlays } from './play/analysis';
 import type { Strain } from './engine/cards';
 import { History, recordToPbn } from './ui/History';
-import { type GameRecord, shareText, upsertGame } from './ui/history';
+import { type GameRecord, loadCurrent, saveCurrent, shareText, upsertGame } from './ui/history';
+import { useNav } from './ui/nav';
 import { dealPbn } from './play/pbn';
 import { parseDealPbn } from './play/pbnExport';
 import { PuzzleList, type PuzzleProgress } from './ui/PuzzleList';
 import { PuzzleView } from './ui/PuzzleView';
-import { PUZZLES, type Puzzle } from './content/puzzles';
+import { PUZZLES } from './content/puzzles';
 import { LeadView } from './ui/LeadView';
 import { LessonList, LessonView } from './ui/Lessons';
 import { LESSONS, type Lesson } from './content/lessons';
@@ -29,49 +30,72 @@ import { DEFAULT_CONFIG, type SystemConfig, cfg, setConfig } from './bidding/con
 
 const currentConfig = (): SystemConfig => ({ ...cfg });
 
-type View = 'home' | 'bid' | 'play' | 'review' | 'history' | 'puzzles' | 'puzzle' | 'leads' | 'lessons' | 'lesson' | 'settings';
 type Info = { kind: 'call' | 'verdict'; index: number } | null;
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Ikke helt' } as const;
 
+/** Spillet som lå på bordet da appen ble lukket. */
+function restoreCurrent(): { session: Session; id: string; live: PlayState | null } | null {
+  const g = loadCurrent();
+  if (!g) return null;
+  try {
+    const deal = parseDealPbn(g.deal);
+    const session = { ...restoreSession(g.theme, g.seed, deal, g.dealer, g.calls), retry: g.retry };
+    const c = contract(session.auction);
+    const live = c && g.plays ? { deal, trump: c.call[1] as Strain, declarer: c.declarer, plays: g.plays } : null;
+    return { session, id: g.id, live };
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
-  const [view, setView] = useState<View>('home');
-  const [session, setSession] = useState<Session | null>(null);
-  const [dealKey, setDealKey] = useState('');
-  const [anim, setAnim] = useState({ from: 0, base: 1300 });
+  const [screen, go] = useNav();
   const [selected, setSelected] = useState<Call | null>(null);
   const [info, setInfo] = useState<Info>(null);
   const [settings, setSettings] = usePersisted<Settings>('bt-settings', { help: true, showHp: true, zoom: true, puzzleInstant: true, defenders: 'middels' });
   const [system, setSystem] = usePersisted<SystemConfig>('bt-system', { ...DEFAULT_CONFIG });
   // Budsystemet må være satt før noe bud regnes ut
   if (JSON.stringify(system) !== JSON.stringify(currentConfig())) setConfig(system);
+  const [saved] = useState(restoreCurrent);
+  const [session, setSession] = useState<Session | null>(saved?.session ?? null);
+  const [dealKey, setDealKey] = useState(saved?.id ?? '');
+  const [anim, setAnim] = useState({ from: saved?.session.auction.calls.length ?? 0, base: 1300 });
+  // live: kortene på bordet akkurat nå. play: spillet når det er ferdig og skal gjennomgås.
+  const [live, setLive] = useState<PlayState | null>(saved?.live ?? null);
   const [progress, setProgress] = usePersisted<Progress>('bt-progress', {});
   const timer = useRef<number>();
-  const [play, setPlay] = useState<PlayState | null>(null);
+  const [play, setPlay] = useState<PlayState | null>(saved?.live && isOver(saved.live) ? saved.live : null);
   const [playKey, setPlayKey] = useState(0);
   const [analysis, setAnalysis] = useState<PlayAnalysis | null>(null);
   const [games, setGames] = usePersisted<GameRecord[]>('bt-history', []);
   const [shareMsg, setShareMsg] = useState('');
   const [puzzleProgress, setPuzzleProgress] = usePersisted<PuzzleProgress>('bt-puzzles', {});
-  const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
   const [puzzleKey, setPuzzleKey] = useState(0);
   const [leadStats, setLeadStats] = usePersisted<{ n: number; ok: number }>('bt-leads', { n: 0, ok: 0 });
   const [lessonsRead, setLessonsRead] = usePersisted<{ ids: string[] }>('bt-lessons', { ids: [] });
-  const [lesson, setLesson] = useState<Lesson | null>(null);
 
-  const openPuzzle = (p: Puzzle) => { setPuzzle(p); setPuzzleKey((k) => k + 1); setView('puzzle'); };
+  const openPuzzle = (id: string) => { setPuzzleKey((k) => k + 1); go({ view: 'puzzle', id }); };
   const openLesson = (l: Lesson) => {
-    setLesson(l);
     setLessonsRead((r) => (r.ids.includes(l.id) ? r : { ids: [...r.ids, l.id] }));
-    setView('lesson');
+    go({ view: 'lesson', id: l.id });
   };
   const practice = (target: NonNullable<Lesson['practice']>['target']) => {
-    if (target === 'puzzles') setView('puzzles');
-    else if (target === 'leads') setView('leads');
+    if (target === 'puzzles') go({ view: 'puzzles' });
+    else if (target === 'leads') go({ view: 'leads' });
     else start(target);
   };
 
   // Lagre spillet i historikken når budrunden er ferdig, og igjen når kortene er spilt
   const auctionDone = session ? isFinished(session.auction) : false;
+  useEffect(() => {
+    if (!session || !dealKey) return;
+    saveCurrent({
+      id: dealKey, theme: session.theme, seed: session.seed, dealer: session.auction.dealer, deal: dealPbn(session.deal),
+      calls: session.auction.calls, plays: live?.plays ?? null, retry: !!session.retry,
+    });
+  }, [session, dealKey, live]);
+  // Historikken får med seg uferdige spill etter hvert stikk
+  const liveTricks = live ? Math.floor(live.plays.length / 4) : 0;
   useEffect(() => {
     if (!session || !auctionDone || !dealKey) return;
     const evs = Object.values(session.evaluations);
@@ -85,13 +109,13 @@ export default function App() {
         dealer: session.auction.dealer,
         deal: dealPbn(session.deal),
         calls: session.auction.calls,
-        plays: play?.plays ?? old?.plays ?? [],
+        plays: play?.plays ?? (old?.plays.length === 52 ? old.plays : live?.plays.slice(0, liveTricks * 4) ?? old?.plays ?? []),
         bids: { ok: evs.filter((e) => e.verdict === 'ok').length, n: evs.length },
       };
       return upsertGame(list, rec);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auctionDone, dealKey, play]);
+  }, [auctionDone, dealKey, play, liveTricks]);
 
   const openGame = (g: GameRecord) => {
     const deal = parseDealPbn(g.deal);
@@ -103,11 +127,14 @@ export default function App() {
     setSelected(null);
     setInfo(null);
     setAnalysis(null);
-    const p = c && g.plays.length === 52 ? { deal, trump: c.call[1] as Strain, declarer: c.declarer, plays: g.plays } : null;
-    setPlay(p);
+    const p = c && g.plays.length ? { deal, trump: c.call[1] as Strain, declarer: c.declarer, plays: g.plays } : null;
+    const over = !!p && isOver(p);
+    setLive(p);
+    setPlay(over ? p : null);
+    setPlayKey((k) => k + 1);
     setShareMsg('');
-    setView('review');
-    if (p) runAnalysis(p);
+    go({ view: p && !over ? 'play' : 'review' });
+    if (p && over) runAnalysis(p);
   };
 
   const shareCurrent = async () => {
@@ -124,10 +151,11 @@ export default function App() {
     setAnim({ from: 0, base: 1300 });
     setSelected(null);
     setInfo(null);
+    setLive(null);
     setPlay(null);
     setAnalysis(null);
     setShareMsg('');
-    setView('bid');
+    go({ view: 'bid' });
   };
 
   // Meld på nytt fra et av dine bud, med samme kort (ingen ny utdeling)
@@ -138,25 +166,28 @@ export default function App() {
     setAnim({ from: index, base: 0 });
     setSelected(null);
     setInfo(null);
+    setLive(null);
     setPlay(null);
     setAnalysis(null);
     setShareMsg('');
-    setView('bid');
+    go({ view: 'bid' });
   };
 
   const startPlay = () => {
     if (!session) return;
     const c = contract(session.auction);
     if (!c) return;
+    setLive({ deal: session.deal, trump: c.call[1] as Strain, declarer: c.declarer, plays: [] });
     setPlay(null);
     setAnalysis(null);
     setPlayKey((k) => k + 1);
-    setView('play');
+    go({ view: 'play' });
   };
   const finishPlay = (p: PlayState) => {
+    go({ view: 'review' });
+    if (p === play) return; // samme spill som er analysert fra før
     setPlay(p);
     setAnalysis(null);
-    setView('review');
     runAnalysis(p);
   };
   // Analysen kommer først; sikrere spill regnes etterpå og legges til
@@ -167,6 +198,11 @@ export default function App() {
         return findSaferPlays(p).then((safer) => setAnalysis((cur) => (cur === a ? { ...a, safer } : cur)));
       })
       .catch(() => {});
+  // Et ferdig spill fra forrige gang trenger ny analyse
+  useEffect(() => {
+    if (play) runAnalysis(play);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const start = (t: ThemeId) => begin(newSession(t));
 
   const send = () => {
@@ -174,7 +210,7 @@ export default function App() {
     const from = session.auction.calls.length;
     const next = makeCall(session, selected);
     const ev = next.evaluations[from];
-    setProgress((p) => {
+    if (!session.retry) setProgress((p) => {
       const cur = p[session.theme] ?? { n: 0, ok: 0 };
       return { ...p, [session.theme]: { n: cur.n + 1, ok: cur.ok + (ev.verdict === 'ok' ? 1 : 0) } };
     });
@@ -188,6 +224,15 @@ export default function App() {
   };
 
   const finished = session ? isFinished(session.auction) : false;
+  const passedOut = finished && !!session && !contract(session.auction);
+  // Skjermen kan komme fra tilbake-knappen, så den må passe med spillet vi har nå
+  const view = !['bid', 'play', 'review'].includes(screen.view) ? screen.view
+    : !session ? 'home'
+    : screen.view === 'review' ? (finished ? 'review' : 'bid')
+    : live ? 'play' : 'bid';
+  const puzzle = PUZZLES.find((p) => p.id === screen.id);
+  const lesson = LESSONS.find((l) => l.id === screen.id);
+  const unfinished = !!session && !passedOut && !play;
   const myTurn = !!session && !finished && toAct(session.auction) === 'S';
   const theme = THEMES.find((t) => t.id === session?.theme);
 
@@ -262,7 +307,7 @@ export default function App() {
             <p className="why">{c ? 'Spill kortene, eller se hvordan budene dine stemte med systemet.' : 'Se hvordan budene dine stemte med systemet.'}</p>
             <div className="acts">
               {c && <button className="btn brass" onClick={startPlay}>Spill kortene</button>}
-              <button className={`btn${c ? ' ghost' : ' brass'}`} onClick={() => setView('review')}>Se gjennomgang</button>
+              <button className={`btn${c ? ' ghost' : ' brass'}`} onClick={() => go({ view: 'review' })}>Se gjennomgang</button>
               {(() => {
                 const miss = Object.entries(session.evaluations).map(([k, v]) => ({ i: Number(k), v })).filter((x) => x.v.verdict !== 'ok').sort((x, y) => x.i - y.i)[0];
                 return miss ? <button className="btn ghost" onClick={() => rewindTo(miss.i)}>Prøv igjen fra <BidText call={a.calls[miss.i]} /></button> : null;
@@ -278,11 +323,11 @@ export default function App() {
   return (
     <>
       <header className="top">
-        <button className="logo" onClick={() => setView('home')}>BridgeTrainer</button>
+        <button className="logo" onClick={() => go({ view: 'home' })}>BridgeTrainer</button>
         <nav role="tablist" aria-label="Skjermer">
-          <button role="tab" aria-selected={!['bid', 'play', 'review'].includes(view)} onClick={() => setView('home')}>Hjem</button>
-          <button role="tab" aria-selected={view === 'bid' || view === 'play'} disabled={!session} onClick={() => setView(play || view === 'play' ? 'play' : 'bid')}>Bord</button>
-          <button role="tab" aria-selected={view === 'review'} disabled={!finished} onClick={() => setView('review')}>Gjennomgang</button>
+          <button role="tab" aria-selected={!['bid', 'play', 'review'].includes(view)} onClick={() => go({ view: 'home' })}>Hjem</button>
+          <button role="tab" aria-selected={view === 'bid' || view === 'play'} disabled={!session} onClick={() => go({ view: live ? 'play' : 'bid' })}>Bord</button>
+          <button role="tab" aria-selected={view === 'review'} disabled={!finished} onClick={() => go({ view: 'review' })}>Gjennomgang</button>
         </nav>
       </header>
       <main>
@@ -291,16 +336,17 @@ export default function App() {
             progress={progress}
             onStart={start}
             games={games.length}
-            onHistory={() => setView('history')}
+            resume={unfinished ? () => go({ view: live ? 'play' : 'bid' }) : null}
+            onHistory={() => go({ view: 'history' })}
             puzzles={{ solved: PUZZLES.filter((p) => puzzleProgress[p.id] === 'clean').length, total: PUZZLES.length }}
             leads={leadStats}
             lessons={{ read: lessonsRead.ids.length, total: LESSONS.length }}
-            onGo={(v) => setView(v)}
+            onGo={(v) => go({ view: v })}
           />
         )}
         {view === 'history' && <History games={games} onOpen={openGame} onClear={() => setGames([])} />}
-        {view === 'settings' && <SettingsView settings={settings} onSettings={setSettings} system={system} onSystem={(c) => { setConfig(c); setSystem(c); }} />}
-        {view === 'puzzles' && <PuzzleList progress={puzzleProgress} onOpen={openPuzzle} />}
+        {view === 'settings' && <SettingsView settings={settings} onSettings={setSettings} system={system} onSystem={(c) => { setConfig(c); setSystem(c); }} onResetStats={() => { setProgress({}); setLeadStats({ n: 0, ok: 0 }); }} />}
+        {view === 'puzzles' && <PuzzleList progress={puzzleProgress} onOpen={(p) => openPuzzle(p.id)} />}
         {view === 'puzzle' && puzzle && (() => {
           const i = PUZZLES.findIndex((x) => x.id === puzzle.id);
           const next = PUZZLES[i + 1];
@@ -309,8 +355,8 @@ export default function App() {
               key={puzzleKey}
               puzzle={puzzle}
               onSolved={(id, clean) => setPuzzleProgress((pp) => ({ ...pp, [id]: clean || pp[id] === 'clean' ? 'clean' : 'assisted' }))}
-              onBack={() => setView('puzzles')}
-              onNext={next ? () => openPuzzle(next) : null}
+              onBack={() => go({ view: 'puzzles' })}
+              onNext={next ? () => openPuzzle(next.id) : null}
               zoom={settings.zoom}
               instant={settings.puzzleInstant}
               number={i + 1}
@@ -318,11 +364,11 @@ export default function App() {
           );
         })()}
         {view === 'leads' && <LeadView zoom={settings.zoom} onResult={(ok) => setLeadStats((s) => ({ n: s.n + 1, ok: s.ok + (ok ? 1 : 0) }))} />}
-        {view === 'lessons' && <LessonList read={lessonsRead.ids} onOpen={openLesson} onPuzzles={() => setView('puzzles')} solved={PUZZLES.filter((p) => puzzleProgress[p.id] === 'clean').length} />}
+        {view === 'lessons' && <LessonList read={lessonsRead.ids} onOpen={openLesson} onPuzzles={() => go({ view: 'puzzles' })} solved={PUZZLES.filter((p) => puzzleProgress[p.id] === 'clean').length} />}
         {view === 'lesson' && lesson && (() => {
           const i = LESSONS.findIndex((x) => x.id === lesson.id);
           const next = LESSONS[i + 1];
-          return <LessonView lesson={lesson} onPractice={() => lesson.practice && practice(lesson.practice.target)} onBack={() => setView('lessons')} onNext={next ? () => openLesson(next) : null} />;
+          return <LessonView lesson={lesson} onPractice={() => lesson.practice && practice(lesson.practice.target)} onBack={() => go({ view: 'lessons' })} onNext={next ? () => openLesson(next) : null} />;
         })()}
         {view === 'bid' && session && (
           <section className="view" id="v-bid" aria-label={theme?.title}>
@@ -339,13 +385,12 @@ export default function App() {
             <BiddingBox auction={session.auction} active={myTurn} selected={selected} onSelect={(c) => { setInfo(null); setSelected(c); }} />
           </section>
         )}
-        {view === 'play' && session && contract(session.auction) && (() => {
+        {view === 'play' && session && live && (() => {
           const c = contract(session.auction)!;
-          const initial: PlayState = { deal: session.deal, trump: c.call[1] as Strain, declarer: c.declarer, plays: [] };
-          return <PlayView key={playKey} initial={initial} help={settings.help} contractCall={c.call} onDone={finishPlay} zoom={settings.zoom} auction={session.auction} defenders={settings.defenders} />;
+          return <PlayView key={playKey} initial={live} help={settings.help} contractCall={c.call} onDone={finishPlay} onProgress={setLive} zoom={settings.zoom} auction={session.auction} defenders={settings.defenders} />;
         })()}
         {view === 'review' && session && (
-          <Review session={session} play={play} analysis={analysis} onNew={() => start(session.theme)} onReplay={() => begin(replay(session))} onPlay={startPlay} onShare={shareCurrent} shareMsg={shareMsg} onRewind={rewindTo} />
+          <Review session={session} play={play} analysis={analysis} onNew={() => start(session.theme)} onReplay={() => begin(replay(session))} onPlay={live && !isOver(live) ? () => go({ view: 'play' }) : startPlay} onShare={shareCurrent} shareMsg={shareMsg} onRewind={rewindTo} />
         )}
       </main>
     </>

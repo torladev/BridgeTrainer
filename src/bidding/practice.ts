@@ -16,7 +16,7 @@ export const THEMES: Theme[] = [
   { id: 'aapning', title: 'Åpningsbud', desc: 'Du er giver. Skal du åpne, og med hva?' },
   { id: 'svar-farge', title: 'Svar på 1 i farge', desc: 'Makker åpner 1♣, 1♦, 1♥ eller 1♠.' },
   { id: 'svar-1nt', title: 'Svar på 1NT', desc: 'Stayman, overføringer og Smolen.' },
-  { id: 'svar-2', title: 'Svar på 2-åpninger', desc: 'Sterk 2♣, Multi 2♦, svake 2♥/2♠ og 2NT.' },
+  { id: 'svar-2', title: 'Svar på 2-åpning', desc: 'Sterk 2♣, Multi 2♦, svake 2♥/2♠ og 2NT.' },
 ];
 
 export interface Session {
@@ -25,6 +25,8 @@ export interface Session {
   deal: Deal;
   auction: Auction;
   evaluations: Record<number, Evaluation>;
+  /** Du har sett fasiten for disse kortene og melder på nytt. Slike bud teller ikke i statistikken. */
+  retry?: boolean;
 }
 
 /** Motstanderne holder seg stille i denne versjonen: ingen åpningsstyrke og ingen lang farge. */
@@ -63,14 +65,14 @@ export function newSession(theme: ThemeId, seed = Math.floor(Math.random() * 2 *
 
 /** Spiller av session på nytt med samme kort. */
 export function replay(s: Session): Session {
-  return advance({ ...s, auction: { dealer: s.auction.dealer, calls: [] }, evaluations: {} });
+  return advance({ ...s, auction: { dealer: s.auction.dealer, calls: [] }, evaluations: {}, retry: true });
 }
 
 /** Går tilbake til før bud nummer `index` (ditt bud), med samme kort, så du kan melde på nytt. */
 export function rewind(s: Session, index: number): Session {
   const evaluations: Record<number, Evaluation> = {};
   for (const [k, v] of Object.entries(s.evaluations)) if (Number(k) < index) evaluations[Number(k)] = v;
-  return { ...s, auction: { ...s.auction, calls: s.auction.calls.slice(0, index) }, evaluations };
+  return { ...s, auction: { ...s.auction, calls: s.auction.calls.slice(0, index) }, evaluations, retry: true };
 }
 
 /** Hele budrunden slik den ville gått med systemets bud også for deg. */

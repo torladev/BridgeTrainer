@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { DEFAULT_CONFIG, type SystemConfig } from '../bidding/config';
 import { DEFENDER_LEVELS } from '../play/defense';
 import type { Settings } from './Home';
@@ -7,6 +8,7 @@ interface Props {
   onSettings: (s: Settings) => void;
   system: SystemConfig;
   onSystem: (c: SystemConfig) => void;
+  onResetStats: () => void;
 }
 
 function Choice<T extends string>({ name, value, options, onChange }: { name: string; value: T; options: { id: T; title: string; desc?: string }[]; onChange: (v: T) => void }) {
@@ -32,7 +34,8 @@ function Toggle({ id, label, desc, checked, onChange }: { id: string; label: str
 }
 
 /** Innstillinger: motstandere, budsystem og hjelp. */
-export function SettingsView({ settings, onSettings, system, onSystem }: Props) {
+export function SettingsView({ settings, onSettings, system, onSystem, onResetStats }: Props) {
+  const [reset, setReset] = useState<'ask' | 'done' | null>(null);
   const set = (c: Partial<SystemConfig>) => onSystem({ ...system, ...c });
   const isDefault = (Object.keys(DEFAULT_CONFIG) as (keyof SystemConfig)[]).every((k) => system[k] === DEFAULT_CONFIG[k]);
   return (
@@ -71,6 +74,19 @@ export function SettingsView({ settings, onSettings, system, onSystem }: Props) 
         <Toggle id="opt-hp" label="Vis hp for hånden min" checked={settings.showHp} onChange={(v) => onSettings({ ...settings, showHp: v })} />
         <Toggle id="opt-zoom" label="Forstørr fargen før jeg spiller et kort" desc="To trykk: først forstørres fargen, så velger du kortet." checked={settings.zoom} onChange={(v) => onSettings({ ...settings, zoom: v })} />
         <Toggle id="opt-instant" label="Si fra med en gang i spilleføringsoppgavene" desc="Av: du spiller oppgaven ferdig og får vite etterpå hvor det gikk galt." checked={settings.puzzleInstant} onChange={(v) => onSettings({ ...settings, puzzleInstant: v })} />
+
+        <h2>Statistikk</h2>
+        <p className="why">Bare første forsøk på en hånd teller. Bud du melder på nytt med de samme kortene, teller ikke.</p>
+        {reset === 'done' ? (
+          <p>Statistikken for bud og utspill er nullstilt.</p>
+        ) : reset === 'ask' ? (
+          <div className="acts">
+            <button className="btn" style={{ background: 'var(--bad)' }} onClick={() => { onResetStats(); setReset('done'); }}>Ja, start på nytt</button>
+            <button className="btn ghost" onClick={() => setReset(null)}>Avbryt</button>
+          </div>
+        ) : (
+          <button className="btn ghost" onClick={() => setReset('ask')}>Nullstill statistikken for bud og utspill</button>
+        )}
       </article>
     </section>
   );
