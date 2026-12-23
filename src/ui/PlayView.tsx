@@ -7,12 +7,13 @@ import { CardTable } from './CardTable';
 import { Scoreboard } from './Scoreboard';
 import { TableInfo } from './TableInfo';
 import type { Auction } from '../engine/auction';
-import { BidText } from './Bid';
+import { BidText, doubledText } from './Bid';
 
 interface Props {
   initial: PlayState;
   help: boolean;
   contractCall: string;
+  doubled?: '' | 'X' | 'XX';
   onDone: (p: PlayState) => void;
   /** Kalles for hvert kort, så spillet kan fortsette der det var. */
   onProgress: (p: PlayState) => void;
@@ -22,7 +23,7 @@ interface Props {
 }
 
 /** Spillebordet: du spiller både spilleførers og blindemanns kort, robotene spiller motspill. */
-export function PlayView({ initial, help, contractCall, onDone, onProgress, zoom, auction, defenders }: Props) {
+export function PlayView({ initial, help, contractCall, doubled = '', onDone, onProgress, zoom, auction, defenders }: Props) {
   const [p, setP] = useState<PlayState>(initial);
   const [collected, setCollected] = useState(() => tricks(initial).completed.length);
   const [hint, setHint] = useState<Card[]>([]);
@@ -173,7 +174,7 @@ export function PlayView({ initial, help, contractCall, onDone, onProgress, zoom
       </CardTable>
       <div className="playbar">
         <div className="pinfo">
-          <span className="pcontract"><BidText call={contractCall} /> {SEAT_NAME[declarer]}</span>
+          <span className="pcontract"><BidText call={contractCall} />{doubledText(doubled)} {SEAT_NAME[declarer]}</span>
           <Scoreboard ns={ns} ew={ew} need={need} />
         </div>
         <p className="pstatus">{status}</p>

@@ -352,3 +352,10 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 .claim-opts .btn small { font-size: 11px; font-weight: 700; opacity: .8; }
 .claim-opts .btn.ghost.down small { color: var(--bad); opacity: 1; }
 .claim-opts .btn.ghost.makes small { color: var(--ok); opacity: 1; }
+
+/* Smale mobiler: navnet og fanene skal få plass på samme linje */
+@media (max-width: 379px) {
+  .top { gap: 6px; }
+  .logo { font-size: 18px; }
+  .top nav button, .top [role=tablist] button { padding-left: 9px; padding-right: 9px; font-size: 12px; }
+}

@@ -1,5 +1,5 @@
 // Analyse med DDS: beste kontrakt, kort som kostet stikk, hint – og en enkel plan før spillet.
-import { type Card, type Deal, type Seat, type Strain, type Suit, SUITS_DESC, SUIT_NAME, SUIT_SYMBOL, partnerOf, rankLabel } from '../engine/cards';
+import { type Card, type Deal, type Seat, type Strain, type Suit, SUITS_DESC, SUIT_NAME, SUIT_SYMBOL, handInfo, partnerOf, rankLabel } from '../engine/cards';
 import { DDS_SEAT, DDS_STRAIN, DDS_SUITS, cardPbn, dealPbn, ddsPosition } from './pbn';
 import { analysePlay, ddTable, solveBoard } from './dds';
 import { type PlayState, handOf, isOver, legalCards, nsTricks, openingLeader, toPlay, tricks } from './game';
@@ -23,8 +23,15 @@ function score(strain: Strain, level: number, tricks: number): number {
   return bid + over + bonus;
 }
 
+/** Hva Øst og Vest har vist i budrunden. */
+export type Shown = Record<'E' | 'W', { hpMin: number; hpMax: number; len: Record<Suit, number> }>;
+
 export interface BestContract {
   results: StrainResult[];
+  /** Stikk for Øst/Vest i hver farge. */
+  theirs: StrainResult[];
+  /** Farger der Nord/Syd har minst åtte kort sammen. */
+  fits: Strain[];
   best: { call: string; tricks: number; declarer: Seat; score: number } | null;
 }
 
@@ -32,19 +39,25 @@ export interface BestContract {
 export async function bestContract(deal: Deal): Promise<BestContract> {
   const t = await ddTable(dealPbn(deal));
   const strains: Strain[] = ['N', 'S', 'H', 'D', 'C'];
-  const results = strains.map((s) => {
+  const side = (a: Seat, b: Seat): StrainResult[] => strains.map((s) => {
     const row = t.resTable[DDS_STRAIN[s]];
-    const n = row[DDS_SEAT.N];
-    const sTricks = row[DDS_SEAT.S];
-    return { strain: s, tricks: Math.max(n, sTricks), declarer: (n >= sTricks ? 'N' : 'S') as Seat };
+    return { strain: s, tricks: Math.max(row[DDS_SEAT[a]], row[DDS_SEAT[b]]), declarer: row[DDS_SEAT[a]] >= row[DDS_SEAT[b]] ? a : b };
   });
+  const results = side('N', 'S');
   // Bare kontrakter dere realistisk melder: grand, eller en farge med minst 8 kort sammen
   const fit = (s: Strain) => s === 'N' || deal.N.filter((c) => c.suit === s).length + deal.S.filter((c) => c.suit === s).length >= 8;
-  return { results, best: pickBest(results.filter((r) => fit(r.strain))) };
+  return { results, theirs: side('E', 'W'), fits: strains.filter((s) => s !== 'N' && fit(s)), best: pickBest(results.filter((r) => fit(r.strain))) };
 }
 
-/** Poeng for kontrakten med et gitt antall stikk (uten sone, ikke doblet). */
-export const contractScore = (strain: Strain, level: number, tricks: number) => score(strain, level, tricks);
+/** Poeng for kontrakten med et gitt antall stikk (uten sone). */
+export function contractScore(strain: Strain, level: number, tricks: number, doubled: '' | 'X' | 'XX' = ''): number {
+  if (!doubled) return score(strain, level, tricks);
+  const mul = doubled === 'X' ? 1 : 2;
+  const down = level + 6 - tricks;
+  if (down > 0) return -mul * (down === 1 ? 100 : down === 2 ? 300 : 300 + 200 * (down - 2));
+  const bid = ((strain === 'C' || strain === 'D' ? 20 : 30) * level + (strain === 'N' ? 10 : 0)) * 2 * mul;
+  return bid + (bid >= 100 ? 300 : 50) + (level === 6 ? 500 : level === 7 ? 1000 : 0) + 50 * mul - down * 100 * mul;
+}
 
 /** Velger kontrakten som gir flest poeng (uten sone). Nivået er det dere ville meldt:
  *  utgang eller slem når det står, ellers så høyt som stikkene tillater. */
@@ -222,7 +235,11 @@ function seeded(seed: number) {
 
 /** Tilfeldige fordelinger av Øst/Vests ukjente kort, slik spillefører ser det før kort nr. `index`:
  *  kortene som er spilt er kjent, og vist renons respekteres. Fast startverdi gir samme svar hver gang. */
-export function sampleDeals(p: PlayState, index: number, samples = 20) {
+export function sampleDeals(p: PlayState, index: number, samples = 20, shown?: Shown) {
+  const matches = (cs: Card[], k: Shown['E']) => {
+    const h = handInfo(cs);
+    return h.hp >= k.hpMin && h.hp <= k.hpMax && SUITS_DESC.every((s) => h.len[s] >= k.len[s]);
+  };
   const sub: PlayState = { ...p, plays: p.plays.slice(0, index) };
   const unseen = [...handOf(sub, 'E'), ...handOf(sub, 'W')];
   const eCount = handOf(sub, 'E').length;
@@ -246,7 +263,8 @@ export function sampleDeals(p: PlayState, index: number, samples = 20) {
       }
       e = pool.slice(0, eCount);
       w = pool.slice(eCount);
-      if (!e.some((c) => voids.E.has(c.suit)) && !w.some((c) => voids.W.has(c.suit))) break;
+      if (!e.some((c) => voids.E.has(c.suit)) && !w.some((c) => voids.W.has(c.suit)) &&
+        (!shown || (matches(e, shown.E) && matches(w, shown.W)))) break;
     }
     deals.push({ ...p.deal, E: [...playedBy('E'), ...e], W: [...playedBy('W'), ...w] });
   }
@@ -584,11 +602,11 @@ export const honourName = (c: Card) => `${SUIT_NAME[c.suit]}${HONOUR[c.rank] ?? 
 
 /** Hvor ofte en kontrakt står over tilfeldige fordelinger av Øst/Vests kort (perfekt spill i hver fordeling),
  *  og hvilket honnørkort som satt gunstig i det faktiske spillet. */
-export async function contractOdds(deal: Deal, call: string, declarer: Seat, samples = 20): Promise<ContractOdds> {
+export async function contractOdds(deal: Deal, call: string, declarer: Seat, samples = 20, shown?: Shown): Promise<ContractOdds> {
   const trump = call.slice(1) as Strain;
   const need = Number(call[0]) + 6;
   const base: PlayState = { deal, trump, declarer, plays: [] };
-  const { deals } = sampleDeals(base, 0, samples);
+  const { deals } = sampleDeals(base, 0, samples, shown);
   let made = 0;
   for (const d of deals) if ((await ddTotal({ ...base, deal: d })) >= need) made++;
   const res: ContractOdds = { made, n: deals.length };

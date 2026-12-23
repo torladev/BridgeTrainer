@@ -20,6 +20,8 @@ export interface Shows {
   invite?: boolean;
   /** Fargen budet avtaler som trumf (brukes av Blackwood). */
   trump?: Suit;
+  /** Hva slags dobling budet er. */
+  dbl?: 'takeout' | 'negative' | 'support' | 'penalty';
 }
 
 export interface Knowledge {
@@ -465,7 +467,7 @@ for (const M of MAJORS)
   ];
 
 // ---------- Åpners gjenmelding etter svar på 1-trinnet ----------
-function openerRebid(o: Call, resp: Call): Rule[] | null {
+export function openerRebid(o: Call, resp: Call): Rule[] | null {
   if (!isBid(resp) || level(o) !== 1 || strain(o) === 'N') return null;
   const os = strain(o) as Suit;
   const rs = strain(resp);
@@ -508,7 +510,11 @@ function openerRebid(o: Call, resp: Call): Rule[] | null {
         r(`4${os}`, 'Utgang: 18+ poeng', { hp: [18, 21], trump: os }, (h) => h.hp + h.lp >= 18),
         r(`3${os}`, 'Invitt: 15–17 hp', { hp: [15, 17], invite: true, trump: os }, (h) => h.hp + h.lp >= 15),
       );
-    } else list.push(r('3N', '18–19 hp, balansert', { hp: [18, 19] }, (h) => h.balanced && h.hp >= 18));
+    } else
+      list.push(
+        r('3N', '18–19 hp, balansert', { hp: [18, 19] }, (h) => h.balanced && h.hp >= 18),
+        r(`3${os}`, 'Invitt: 16+ hp', { hp: [16, 21], invite: true, trump: os }, (h) => h.hp + h.lp >= 17),
+      );
     list.push(r('P', 'Pass: 11–14 hp, ingen utgangssjanse', { hp: [11, 14] }, () => true));
     return list;
   }
@@ -586,7 +592,7 @@ function openerRebid(o: Call, resp: Call): Rule[] | null {
 }
 
 // ---------- Åpners gjenmelding etter 2♣ ----------
-function twoClubRebid(): Rule[] {
+export function twoClubRebid(): Rule[] {
   const list: Rule[] = [
     r('2N', '22–23 hp, balansert', { hp: [22, 23] }, (h) => h.balanced && between(h, 22, 23), 'Ikke krav.'),
     r('3N', '22–23 hp, balansert', { hp: [22, 23] }, (h) => h.balanced && between(h, 22, 23)),

@@ -15,6 +15,8 @@ export interface GameRecord {
   plays: PlayedCard[];
   /** Antall av dine bud som stemte, og totalt. */
   bids: { ok: number; n: number };
+  /** Motstanderne meldte. Mangler i eldre spill, der de alltid passet. */
+  opps?: boolean;
 }
 
 export const MAX_GAMES = 100;
@@ -35,6 +37,7 @@ export interface CurrentGame {
   /** Kortene som er spilt, eller null når kortspillet ikke har begynt. */
   plays: PlayedCard[] | null;
   retry: boolean;
+  opps?: boolean;
 }
 
 const CURRENT = 'bt-current';

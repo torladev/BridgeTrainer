@@ -5,7 +5,9 @@
 import {
   type Hand,
   type HandInfo,
+  type Seat,
   type Suit,
+  SEAT_NAME,
   SUITS_DESC,
   SUIT_NAME,
   SUIT_SYMBOL,
@@ -26,7 +28,8 @@ import {
   strain,
   bidRank,
 } from '../engine/auction';
-import { type Ctx, type Knowledge, type Shows, ruleOf20, rulesFor } from './system';
+import { type Ctx, type Knowledge, type Rule, type Shows, ruleOf20, rulesFor } from './system';
+import { type Situation, competeRules, stopper } from './compete';
 import { cfg, configVersion } from './config';
 
 export interface Explanation {
@@ -109,6 +112,62 @@ export function buildCtx(a: Auction, upto: number): Ctx & { contested: boolean }
   };
 }
 
+/** Budrunden sett fra den som skal melde bud nummer `upto`, når motstanderne også har meldt. */
+function situation(a: Auction, upto: number, ctx: Ctx): Situation | null {
+  const me = seatAt(a, upto);
+  const pa = partnerOf(me);
+  const theirs: Situation['theirs'] = [];
+  const theirSuits: Suit[] = [];
+  let theyOpened: boolean | null = null;
+  let ourFirst = -1;
+  let passedBefore = false;
+  let hi = -1;
+  for (let i = 0; i < upto; i++) {
+    const s = seatAt(a, i);
+    const c = a.calls[i];
+    const ours = s === me || s === pa;
+    if (isBid(c)) hi = i;
+    if (c !== 'P' && theyOpened === null) theyOpened = !ours;
+    if (ours) {
+      if (c !== 'P' && ourFirst < 0) ourFirst = i;
+      if (c === 'P' && s === me && theyOpened) passedBefore = true;
+      continue;
+    }
+    if (c === 'P') continue;
+    const e = explainCall(a, i);
+    theirs.push({ call: c, rho: i === upto - 1, shows: e.shows });
+    const add = (x: Suit) => { if (!theirSuits.includes(x)) theirSuits.push(x); };
+    for (const [x, n] of Object.entries(e.shows.len ?? {})) if (n! >= 4 && e.shows.dbl === undefined) add(x as Suit);
+    if (c === '1C' && theirs.length === 1 && ourFirst < 0) add('C');
+  }
+  if (!theirs.length || hi < 0) return null;
+  const since = a.calls.slice(ourFirst < 0 ? upto : ourFirst + 1, upto).filter((_, k) => {
+    const s = seatAt(a, ourFirst + 1 + k);
+    return s !== me && s !== pa;
+  });
+  const hiSeat = seatAt(a, hi);
+  return {
+    ctx,
+    theirs,
+    theirSuits,
+    high: a.calls[hi],
+    highIsTheirs: hiSeat !== me && hiSeat !== pa,
+    rhoPassed: a.calls[upto - 1] === 'P',
+    passout: upto >= 3 && a.calls[upto - 1] === 'P' && a.calls[upto - 2] === 'P',
+    passedBefore,
+    theyOpened: !!theyOpened,
+    onlyDoubled: since.every((c) => c === 'P' || c === 'X'),
+    quietSince: since.every((c) => c === 'P'),
+  };
+}
+
+/** Avtalene som gjelder for bud nummer `upto`: systemet når bare vår side melder, ellers konkurransereglene. */
+function rulesAt(a: Auction, upto: number, ctx: Ctx & { contested: boolean }): Rule[] | null {
+  if (!ctx.contested) return rulesFor(ctx.key);
+  const s = situation(a, upto, ctx);
+  return s && competeRules(s);
+}
+
 /** Hva betyr bud nummer i i budrunden? */
 export function explainCall(a: Auction, i: number): Explanation {
   const ck = keyOf(a, i);
@@ -116,7 +175,7 @@ export function explainCall(a: Auction, i: number): Explanation {
   if (hit) return hit;
   const call = a.calls[i];
   const ctx = buildCtx(a, i);
-  const rules = ctx.contested ? null : rulesFor(ctx.key);
+  const rules = rulesAt(a, i, ctx);
   const rule = rules?.find((r) => r.call === call);
   const e: Explanation = rule
     ? { call, meaning: rule.meaning, detail: rule.detail, shows: rule.shows, system: true }
@@ -145,7 +204,7 @@ function agreedTrump(ctx: Ctx, h?: HandInfo): Suit | undefined {
 
 /** Åpnet vår side med sterk 2♣? Da er budgivningen krav til utgang (unntatt etter åpners 2NT, 22–23 hp). */
 function gameForcing2C(ctx: Ctx): boolean {
-  return ctx.ours[0]?.call === '2C' && !ctx.ours.some((o, i) => i > 0 && o.call === '2N');
+  return ctx.ours[0]?.call === '2C' && (ctx.ours[0].shows?.hp[0] ?? 0) >= 18 && !ctx.ours.some((o, i) => i > 0 && o.call === '2N');
 }
 
 /** Har en av dere stopp i alle fargene dere ikke har meldt naturlig? Makkers grandbud viser stopp. */
@@ -173,7 +232,22 @@ function naturalExplain(call: Call, ctx: Ctx, a: Auction, i: number): Explanatio
       return { call, meaning: 'Pass – men makkers bud er krav', detail: 'Makker har bedt deg melde en gang til. Pass kan føre til en dårlig kontrakt.', shows: { hp }, system: false };
     return { call, meaning: 'Pass: fornøyd med kontrakten', detail: 'Du har ikke mer å vise, eller dere er allerede i riktig kontrakt.', shows: { hp: [ctx.me.hpMin, ctx.me.hpMax] }, system: false };
   }
+  if (call === 'X') {
+    const li = lastBidIndex({ ...a, calls: a.calls.slice(0, i) });
+    const high = li >= 0 ? a.calls[li] : undefined;
+    const low = !!high && level(high) <= 2 && strain(high) !== 'N' && !ctx.ours.some((o) => o.call !== 'P');
+    return low
+      ? { call, meaning: 'Opplysningsdobling: 12+ hp', detail: 'Makker skal melde sin beste farge.', shows: { hp: [12, 37], dbl: 'takeout', forcing: true }, system: false }
+      : { call, meaning: 'Straffedobling: du tror motstanderne går bet', detail: 'Makker passer som regel.', shows: { hp: [Math.max(8, ctx.me.hpMin), Math.max(17, ctx.me.hpMax)], dbl: 'penalty' }, system: false };
+  }
   if (!isBid(call)) return { call, meaning: callLabel(call), shows: { hp }, system: false };
+  if (strain(call) !== 'N' && !partnerBid(ctx, strain(call) as Suit)) {
+    // Et bud i motstandernes farge er ikke naturlig
+    const li = lastBidIndex({ ...a, calls: a.calls.slice(0, i) });
+    const me = seatAt(a, i);
+    const theirs = a.calls.slice(0, i).some((c, j) => seatAt(a, j) !== me && seatAt(a, j) !== partnerOf(me) && isBid(c) && strain(c) === strain(call) && ((explainCall(a, j).shows.len?.[strain(c) as Suit] ?? 0) >= 4 || c === '1C'));
+    if (li >= 0 && theirs) return { call, meaning: `Motstandernes farge: ingen avtale`, detail: 'Systemet ditt bruker ikke bud i motstandernes farge (overmelding), så makker vet ikke hva du mener.', shows: { hp }, system: false };
+  }
   const s = strain(call);
   const lvl = level(call);
   // Blackwood når en farge er avtalt
@@ -234,7 +308,8 @@ function naturalExplain(call: Call, ctx: Ctx, a: Auction, i: number): Explanatio
     let prev: Call | undefined;
     for (let j = i - 1; j >= 0; j--) if (isBid(a.calls[j])) { prev = a.calls[j]; break; }
     const cheapest = prev ? (bidRank(makeBid(level(prev), suit)) > bidRank(prev) ? level(prev) : level(prev) + 1) : 1;
-    if (lvl === cheapest)
+    // Å høyne fargen makker nettopp meldte, er en invitt; å gå tilbake til en tidligere farge er bare preferanse
+    if (lvl === cheapest && !(prev && strain(prev) === suit && lvl === 3))
       return {
         call,
         meaning: `Støtte til makkers ${name}, 6–10 hp`,
@@ -290,13 +365,21 @@ function shownText(k: Knowledge): string {
   return parts.join(', ');
 }
 
+/** Det spilleren har vist med alle budene sine. */
+export function shownBy(a: Auction, seat: Seat): Knowledge {
+  const k = emptyKnowledge();
+  a.calls.forEach((c, i) => { if (seatAt(a, i) === seat && c !== 'P') merge(k, explainCall(a, i).shows); });
+  return k;
+}
+
 /** «Makker har vist … Du har vist …» for den som skal melde bud nummer `index`. */
 export function shownSoFar(a: Auction, index: number): string {
   const ctx = buildCtx(a, index);
   if (!ctx.ours.some((o) => o.call !== 'P')) return '';
   const p = shownText(ctx.partner);
   const m = shownText(ctx.me);
-  const who = seatAt(a, index) === 'S' ? ['Makker', 'Du'] : ['Makker (deg)', 'Nord'];
+  const seat = seatAt(a, index);
+  const who = seat === 'S' ? ['Makker', 'Du'] : seat === 'N' ? ['Makker (deg)', 'Nord'] : [SEAT_NAME[partnerOf(seat)], SEAT_NAME[seat]];
   const out: string[] = [];
   if (p) out.push(`${who[0]} har vist ${p}.`);
   if (m) out.push(`${who[1]} har vist ${m}.`);
@@ -307,13 +390,14 @@ export function shownSoFar(a: Auction, index: number): string {
 export function chooseCall(a: Auction, hand: Hand): Choice {
   const h = handInfo(hand);
   const ctx = buildCtx(a, a.calls.length);
-  const rules = ctx.contested ? null : rulesFor(ctx.key);
+  const rules = rulesAt(a, a.calls.length, ctx);
   if (rules) {
     for (const r of rules)
       if (isLegal(a, r.call) && r.when(h, ctx))
         return { call: r.call, meaning: r.meaning, detail: r.detail, shows: r.shows, system: true };
   }
-  return judgement(a, h, ctx);
+  const s = ctx.contested ? situation(a, a.calls.length, ctx) : null;
+  return judgement(a, h, ctx, s);
 }
 
 const legalOr = (a: Auction, c: Call | undefined) => (c && isLegal(a, c) ? c : undefined);
@@ -324,14 +408,14 @@ function cheapest(a: Auction, s: Suit | 'N'): Call | undefined {
 }
 
 /** Bud etter skjønn når systemet ikke har en fast avtale: finn tilpass og riktig nivå. */
-function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
+function judgement(a: Auction, h: HandInfo, ctx: Ctx, sit: Situation | null): Choice {
   const p = ctx.partner;
   const pMid = (p.hpMin + Math.min(p.hpMax, p.hpMin + 4)) / 2;
   const trump = agreedTrump(ctx, h);
   const total = h.hp + pMid + (trump ? h.lp : 0);
   const ourContract = (() => {
     const li = lastBidIndex(a);
-    return li >= 0 ? a.calls[li] : undefined;
+    return li >= 0 && !sit?.highIsTheirs ? a.calls[li] : undefined;
   })();
   const pass = (why: string): Choice => ({ call: 'P', meaning: 'Pass', detail: why, shows: { hp: [ctx.me.hpMin, ctx.me.hpMax] }, system: false });
   const bid = (c: Call, meaning: string, detail: string): Choice => ({
@@ -343,10 +427,14 @@ function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
   });
   // Makkers siste bud er alltid to plasser før oss, så et krav gjelder nå.
   const gf = gameForcing2C(ctx);
-  const forcing = !!ctx.partnerLast?.forcing;
+  // Melder motstanderen til høyre, får makker en ny sjanse, og kravet faller bort
+  const forcing = !!ctx.partnerLast?.forcing && (!sit || sit.rhoPassed);
   const roundTotal = Math.round(total);
   const fitText = trump ? `Dere har tilpass i ${SUIT_NAME[trump]} og` : 'Dere har';
   const ptsText = `${fitText} til sammen ca. ${roundTotal} poeng.`;
+
+  // Grand krever stopp i fargene motstanderne har meldt (makkers eget grandbud viser stopp)
+  const ntStops = !sit || ctx.ours.some((o) => !o.mine && isBid(o.call) && strain(o.call) === 'N') || sit.theirSuits.every((x) => stopper(h, x));
 
   // Svar på Blackwood
   const bwTrump = ctx.partnerLastCall === '4N' ? ctx.partnerLast?.trump : undefined;
@@ -378,19 +466,22 @@ function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
     const stop = legalOr(a, makeBid(5, trump));
     return stop ? bid(stop, 'Stopper i 5', `Dere mangler ${missing} nøkkelkort.`) : pass(`Dere mangler ${missing} nøkkelkort.`);
   }
+  // Makkers dobling ber deg melde (unntatt straffedobling)
+  const mustAnswer = ctx.partnerLastCall === 'X' && ctx.partnerLast?.dbl !== 'penalty' && !!sit?.rhoPassed;
+  if (sit?.highIsTheirs && !mustAnswer) return compete(a, h, ctx, sit, trump, total, ntStops, { bid, pass, ptsText });
   // Makker inviterte: takk ja med god hånd
   if (ctx.partnerLast?.invite) {
     const mid = (ctx.me.hpMin + Math.min(ctx.me.hpMax, ctx.me.hpMin + 6)) / 2;
     if (h.hp >= mid || total >= 25) {
       // Tilpass i minor: 3NT med jevn hånd og stopp i fargene ingen av dere har meldt, ellers 5 i minor
-      const ntOk = h.balanced && allStopped(ctx, h);
-      const game = trump && isMajor(trump) ? legalOr(a, makeBid(4, trump)) : trump && !ntOk ? legalOr(a, makeBid(5, trump)) ?? legalOr(a, '3N') : legalOr(a, '3N');
+      const ntOk = h.balanced && allStopped(ctx, h) && ntStops;
+      const game = trump && isMajor(trump) ? legalOr(a, makeBid(4, trump)) : trump && !ntOk ? legalOr(a, makeBid(5, trump)) ?? legalOr(a, '3N') : ntStops ? legalOr(a, '3N') : undefined;
       if (game) return bid(game, 'Takker ja til invitten', `Du har den øvre delen av det du har vist. ${ptsText}`);
     }
     if (!forcing) return pass('Takker nei til invitten: du har minimum.');
   }
   // Utgang: 4 i major, 5 i minor med ujevn hånd, ellers 3NT
-  const gameCall = trump && isMajor(trump) ? makeBid(4, trump) : trump && !h.balanced ? makeBid(5, trump) : '3N';
+  const gameCall = trump && isMajor(trump) ? makeBid(4, trump) : trump && (!h.balanced || !ntStops) ? makeBid(5, trump) : '3N';
   // Er vi i utgang? 3NT, 4 i major eller 5 i minor (4♣ er ikke utgang selv om det er høyere enn 3NT)
   const isGame = (c: Call) => {
     const st = strain(c);
@@ -430,11 +521,11 @@ function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
   // Utgang i minor (5♣/5♦) krever omtrent 28 poeng; 3NT er bare aktuelt med jevn hånd
   const minorFit = trump && !isMajor(trump);
   const gameNeed = minorFit && gameCall !== '3N' ? 28 : 25;
-  if (total >= gameNeed && !inGame && legalOr(a, gameCall))
+  if (total >= gameNeed && !inGame && legalOr(a, gameCall) && (gameCall !== '3N' || ntStops))
     return bid(gameCall, `Utgang i ${trump && gameCall !== '3N' ? SUIT_NAME[trump] : 'grand'}`, `${ptsText} Det holder til utgang.`);
   const iInvited = !!ctx.myLast?.invite;
   if (total >= 23 && total < gameNeed && !inGame && !iInvited) {
-    const inv = trump ? legalOr(a, makeBid(3, trump)) : legalOr(a, '2N');
+    const inv = trump ? legalOr(a, makeBid(3, trump)) : ntStops ? legalOr(a, '2N') : undefined;
     if (inv) {
       const c = bid(inv, 'Invitt til utgang', `${ptsText} Utgang er mulig hvis makker har maks.`);
       return { ...c, shows: { ...c.shows, invite: true } };
@@ -442,12 +533,52 @@ function judgement(a: Auction, h: HandInfo, ctx: Ctx): Choice {
   }
   if (!forcing && !(gf && !inGame)) return pass(inGame ? 'Dere er i utgang allerede.' : `${ptsText} Det er ikke nok til mer.`);
   // Makker har krevd: finn et naturlig bud
+  if (mustAnswer && ctx.partnerLast?.dbl === 'support') {
+    const y = Object.keys(ctx.partnerLast.len ?? {})[0] as Suit;
+    const c = cheapest(a, y);
+    if (c) return bid(c, `Tilbake til ${SUIT_NAME[y]}`, `Makker har vist nøyaktig 3 ${SUIT_NAME[y]}, så dere har minst ${h.len[y] + 3} til sammen.`);
+  }
   const fitBid = trump ? cheapest(a, trump) : undefined;
   if (fitBid) return bid(fitBid, `Støtte til makkers ${SUIT_NAME[trump!]}`, 'Makker har krevd, og dere har tilpass.');
-  const nt = h.balanced ? cheapest(a, 'N') : undefined;
+  const nt = h.balanced && ntStops ? cheapest(a, 'N') : undefined;
   if (nt && level(nt) <= 3) return bid(nt, 'Naturlig', 'Makker har krevd. Balansert hånd.');
-  const own = cheapest(a, h.longest);
-  return own ? bid(own, `Viser ${SUIT_NAME[h.longest]}`, 'Makker har krevd. Du viser din lengste farge.') : pass('Ingen fornuftige bud.');
+  const theirs = sit?.theirSuits ?? [];
+  const longest = SUITS_DESC.filter((x) => !theirs.includes(x)).reduce((b, x) => (h.len[x] > h.len[b] ? x : b), theirs.includes('S') ? (theirs.includes('H') ? 'D' : 'H') : 'S' as Suit);
+  const own = cheapest(a, longest);
+  return own ? bid(own, `Viser ${SUIT_NAME[longest]}`, 'Makker har krevd. Du viser din lengste farge.') : pass('Ingen fornuftige bud.');
+}
+
+/** Motstanderne har siste bud, og ingen fast avtale gjelder: utgang, konkurranse på delkontrakt, straffedobling eller pass. */
+function compete(
+  a: Auction, h: HandInfo, ctx: Ctx, sit: Situation, trump: Suit | undefined, total: number, ntStops: boolean,
+  say: { bid: (c: Call, m: string, d: string) => Choice; pass: (why: string) => Choice; ptsText: string },
+): Choice {
+  const { bid, pass, ptsText } = say;
+  const lvl = level(sit.high);
+  const theirStrain = strain(sit.high);
+  const theirGame = lvl >= (theirStrain === 'N' ? 3 : isMajor(theirStrain) ? 4 : 5);
+  const fit = trump && !sit.theirSuits.includes(trump) ? trump : undefined;
+  const trumps = fit ? h.len[fit] + ctx.partner.len[fit] : 0;
+  const doubled = a.calls[a.calls.length - 1] === 'X' || a.calls[a.calls.length - 2] === 'X' || a.calls[a.calls.length - 3] === 'X';
+  // Utgang når dere har poengene
+  if (fit && trumps >= 8) {
+    const g = legalOr(a, makeBid(isMajor(fit) ? 4 : 5, fit));
+    if (g && total >= (isMajor(fit) ? 25 : 28)) return bid(g, `Utgang i ${SUIT_NAME[fit]}`, `${ptsText} Det holder til utgang.`);
+  }
+  if (ntStops && !theirGame && total >= 25 && legalOr(a, '3N')) return bid('3N', 'Utgang i grand', `${ptsText} Du har stopp i motstandernes farge.`);
+  // Straffedobling: dere har klart mest poeng, og motstanderne er høyt oppe
+  const trumpLen = theirStrain === 'N' ? 4 : h.len[theirStrain];
+  const sure = h.hp + ctx.partner.hpMin;
+  if (!doubled && ctx.ours.some((o) => !o.mine && o.call !== 'P') && legalOr(a, 'X') && lvl >= 3 && sure >= (theirGame ? 23 : 22) && (trumpLen >= 3 || (theirGame && trumpLen >= 2)))
+    return { ...bid('X', 'Straffedobling', `Dere har minst ${sure} hp til sammen, så motstanderne har meldt for høyt.`), shows: { hp: [Math.max(0, h.hp - 2), h.hp + 2], dbl: 'penalty' } };
+  // Kampen om delkontrakten: meld så høyt som dere har trumf til sammen
+  if (fit && trumps >= 8 && !theirGame) {
+    const l = level(sit.high) + (bidRank(makeBid(lvl, fit)) > bidRank(sit.high) ? 0 : 1);
+    const c = legalOr(a, makeBid(l, fit));
+    if (c && l <= 3 && trumps >= l + 6 && total >= (l === 3 ? 20 : 18))
+      return bid(c, `Kjemper om kontrakten i ${SUIT_NAME[fit]}`, `Dere har minst ${trumps} ${SUIT_NAME[fit]} til sammen. Da kan dere som regel melde til ${trumps} stikk.`);
+  }
+  return pass(theirGame ? 'Motstanderne er i utgang, og dere har ikke nok til å doble eller melde over.' : `${ptsText} La motstanderne spille.`);
 }
 
 // ---------- Vurdering av ditt bud ----------
@@ -468,7 +599,8 @@ export function evaluateCall(a: Auction, hand: Hand, call: Call): Evaluation {
     return { call, verdict: 'ok', recommended: rec, yours, text: `${L(call)}: ${rec.meaning.toLowerCase()}. ${rec.detail && !rec.system ? rec.detail.replace(/\.?$/, '. ') : ''}${facts}` };
   }
   // Åpning med 11 hp som mangler litt på fordelingskravet: en grensesak, ikke en feil
-  if (ctx.key === '' && rec.call === 'P' && h.hp === 11 && isBid(call) && level(call) === 1 && strain(call) !== 'N' && h.len[strain(call) as Suit] >= 3) {
+  const opening = !a.calls.some(isBid);
+  if (opening && rec.call === 'P' && h.hp === 11 && isBid(call) && level(call) === 1 && strain(call) !== 'N' && h.len[strain(call) as Suit] >= 3) {
     const longest = SUITS_DESC.map((x) => h.len[x]).sort((x, y) => y - x);
     const rule =
       cfg.minOpen === '12'
@@ -485,7 +617,7 @@ export function evaluateCall(a: Auction, hand: Hand, call: Call): Evaluation {
     };
   }
   // Pass med 11 hp der systemet åpner på grunn av god fordeling: også en grensesak
-  if (ctx.key === '' && call === 'P' && h.hp === 11 && isBid(rec.call) && level(rec.call) === 1) {
+  if (opening && call === 'P' && h.hp === 11 && isBid(rec.call) && level(rec.call) === 1) {
     return {
       call,
       verdict: 'warn',
@@ -495,14 +627,22 @@ export function evaluateCall(a: Auction, hand: Hand, call: Call): Evaluation {
     };
   }
   // Også et systembud som passer hånden (men med lavere prioritet)?
-  const rules = ctx.contested ? null : rulesFor(ctx.key);
-  const alsoFits = rules?.some((r) => r.call === call && r.when(h, ctx));
-  const verdict: Verdict = alsoFits || !rec.system ? 'warn' : 'bad';
+  const rules = rulesAt(a, a.calls.length, ctx);
+  // Pass står alltid sist som «ellers», så den passer bare når ikke noe annet gjør det
+  const alsoFits = call !== 'P' && rules?.some((r) => r.call === call && r.when(h, ctx));
+  // I konkurranse er mange bud skjønn: ville budet vært riktig med ett hp mer eller mindre, er det en grensesak
+  const close =
+    ctx.contested &&
+    [-1, 1].some((d) => {
+      const rule = rules?.find((r) => isLegal(a, r.call) && r.when({ ...h, hp: h.hp + d }, ctx));
+      return rule?.call === call;
+    });
+  const verdict: Verdict = alsoFits || close || !rec.system ? 'warn' : 'bad';
   const why = (rec.system ? `${L(rec.call)} betyr «${rec.meaning.toLowerCase()}»` : `${L(rec.call)}: ${rec.detail ?? rec.meaning}`).replace(/\.$/, '');
   const text =
     verdict === 'warn'
       ? `${L(call)} kan forsvares, men ${L(rec.call)} er bedre. ${why}. ${facts}`
-      : `Systemet anbefaler ${L(rec.call)}. ${why}. ${L(call)} viser derimot «${yours.meaning.toLowerCase()}». ${facts}`;
+      : `Systemet anbefaler ${L(rec.call)}. ${why}. ${L(call)} viser derimot «${yours.meaning.toLowerCase().replace(/^pass: /, '')}». ${facts}`;
   return { call, verdict, recommended: rec, yours, text };
 }
 

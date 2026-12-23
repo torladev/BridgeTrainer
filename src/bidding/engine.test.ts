@@ -224,7 +224,7 @@ describe('slem med lang minor mot 1NT (spill fra mobilen: 16 + 14 hp og sju klø
 describe('meld på nytt', () => {
   it('går tilbake til før budet ditt og beholder kortene, og gir en anbefalt budrunde', async () => {
     const { rewind, recommendedAuction, makeCall } = await import('./practice');
-    const s = newSession('svar-farge', 4242);
+    const s = newSession('svar-farge', 4242, false);
     const first = s.auction.calls.length;
     const after = makeCall(s, 'P');
     const back = rewind(after, first);
@@ -236,10 +236,10 @@ describe('meld på nytt', () => {
 });
 
 describe('robotbudgivning', () => {
-  it('fullfører budrunder for alle temaer uten feil', () => {
-    for (const t of THEMES) {
+  it('fullfører budrunder for alle temaer uten feil når motstanderne passer', () => {
+    for (const t of THEMES.filter((x) => x.id !== 'innmelding' && x.id !== 'konkurranse')) {
       for (let i = 0; i < 60; i++) {
-        const s = newSession(t.id, 1000 + i * 7919);
+        const s = newSession(t.id, 1000 + i * 7919, false);
         const a: Auction = { dealer: s.auction.dealer, calls: [] };
         while (!isFinished(a)) {
           const seat = toAct(a);

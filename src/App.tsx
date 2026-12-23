@@ -8,7 +8,7 @@ import { AuctionBox } from './ui/AuctionBox';
 import { BiddingBox } from './ui/BiddingBox';
 import { Review } from './ui/Review';
 import { Home, type Progress, type Settings } from './ui/Home';
-import { BidText } from './ui/Bid';
+import { BidText, doubledText } from './ui/Bid';
 import { usePersisted } from './ui/storage';
 import { PlayView } from './ui/PlayView';
 import { type PlayState, isOver } from './play/game';
@@ -39,7 +39,7 @@ function restoreCurrent(): { session: Session; id: string; live: PlayState | nul
   if (!g) return null;
   try {
     const deal = parseDealPbn(g.deal);
-    const session = { ...restoreSession(g.theme, g.seed, deal, g.dealer, g.calls), retry: g.retry };
+    const session = { ...restoreSession(g.theme, g.seed, deal, g.dealer, g.calls, !!g.opps), retry: g.retry };
     const c = contract(session.auction);
     const live = c && g.plays ? { deal, trump: c.call[1] as Strain, declarer: c.declarer, plays: g.plays } : null;
     return { session, id: g.id, live };
@@ -52,7 +52,9 @@ export default function App() {
   const [screen, go] = useNav();
   const [selected, setSelected] = useState<Call | null>(null);
   const [info, setInfo] = useState<Info>(null);
-  const [settings, setSettings] = usePersisted<Settings>('bt-settings', { help: true, showHp: true, zoom: true, puzzleInstant: true, defenders: 'middels' });
+  // Budene legges på bordet: vent med tilbakemelding og resultat til de har landet
+  const [landing, setLanding] = useState(false);
+  const [settings, setSettings] = usePersisted<Settings>('bt-settings', { help: true, showHp: true, zoom: true, puzzleInstant: true, defenders: 'middels', opps: true });
   const [system, setSystem] = usePersisted<SystemConfig>('bt-system', { ...DEFAULT_CONFIG });
   // Budsystemet må være satt før noe bud regnes ut
   if (JSON.stringify(system) !== JSON.stringify(currentConfig())) setConfig(system);
@@ -91,7 +93,7 @@ export default function App() {
     if (!session || !dealKey) return;
     saveCurrent({
       id: dealKey, theme: session.theme, seed: session.seed, dealer: session.auction.dealer, deal: dealPbn(session.deal),
-      calls: session.auction.calls, plays: live?.plays ?? null, retry: !!session.retry,
+      calls: session.auction.calls, plays: live?.plays ?? null, retry: !!session.retry, opps: session.opps,
     });
   }, [session, dealKey, live]);
   // Historikken får med seg uferdige spill etter hvert stikk
@@ -111,6 +113,7 @@ export default function App() {
         calls: session.auction.calls,
         plays: play?.plays ?? (old?.plays.length === 52 ? old.plays : live?.plays.slice(0, liveTricks * 4) ?? old?.plays ?? []),
         bids: { ok: evs.filter((e) => e.verdict === 'ok').length, n: evs.length },
+        opps: session.opps,
       };
       return upsertGame(list, rec);
     });
@@ -119,7 +122,7 @@ export default function App() {
 
   const openGame = (g: GameRecord) => {
     const deal = parseDealPbn(g.deal);
-    const s = restoreSession(g.theme, g.seed, deal, g.dealer, g.calls);
+    const s = restoreSession(g.theme, g.seed, deal, g.dealer, g.calls, !!g.opps);
     const c = contract(s.auction);
     clearTimeout(timer.current);
     setSession(s);
@@ -151,6 +154,7 @@ export default function App() {
     setAnim({ from: 0, base: 1300 });
     setSelected(null);
     setInfo(null);
+    setLanding(false);
     setLive(null);
     setPlay(null);
     setAnalysis(null);
@@ -166,6 +170,7 @@ export default function App() {
     setAnim({ from: index, base: 0 });
     setSelected(null);
     setInfo(null);
+    setLanding(false);
     setLive(null);
     setPlay(null);
     setAnalysis(null);
@@ -203,7 +208,7 @@ export default function App() {
     if (play) runAnalysis(play);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const start = (t: ThemeId) => begin(newSession(t));
+  const start = (t: ThemeId) => begin(newSession(t, undefined, settings.opps));
 
   const send = () => {
     if (!session || !selected) return;
@@ -220,11 +225,17 @@ export default function App() {
     setInfo(null);
     const wait = (next.auction.calls.length - from) * 450 + 150;
     clearTimeout(timer.current);
-    if (settings.help) timer.current = window.setTimeout(() => setInfo({ kind: 'verdict', index: from }), wait);
+    setLanding(true);
+    timer.current = window.setTimeout(() => {
+      setLanding(false);
+      if (settings.help) setInfo({ kind: 'verdict', index: from });
+    }, wait);
   };
 
   const finished = session ? isFinished(session.auction) : false;
-  const passedOut = finished && !!session && !contract(session.auction);
+  const final = finished && session ? contract(session.auction) : null;
+  // Motstanderne fikk kontrakten, eller alle passet: da er det ingen kort å spille
+  const noPlay = finished && (!final || final.declarer === 'E' || final.declarer === 'W');
   // Skjermen kan komme fra tilbake-knappen, så den må passe med spillet vi har nå
   const view = !['bid', 'play', 'review'].includes(screen.view) ? screen.view
     : !session ? 'home'
@@ -232,7 +243,7 @@ export default function App() {
     : live ? 'play' : 'bid';
   const puzzle = PUZZLES.find((p) => p.id === screen.id);
   const lesson = LESSONS.find((l) => l.id === screen.id);
-  const unfinished = !!session && !passedOut && !play;
+  const unfinished = !!session && !noPlay && !play;
   const myTurn = !!session && !finished && toAct(session.auction) === 'S';
   const theme = THEMES.find((t) => t.id === session?.theme);
 
@@ -297,17 +308,18 @@ export default function App() {
         </div>
       );
     }
-    if (finished) {
+    if (finished && !landing) {
       const c = contract(a);
       return (
         <div className="lift">
           <div className="bigc">{c ? <BidText call={c.call} /> : 'Pass'}</div>
           <div>
-            <p className="mean">{c ? <>Budrunden er ferdig: <BidText call={c.call} /> av {SEAT_NAME[c.declarer]}</> : 'Alle passet'}</p>
-            <p className="why">{c ? 'Spill kortene, eller se hvordan budene dine stemte med systemet.' : 'Se hvordan budene dine stemte med systemet.'}</p>
+            <p className="mean">{c ? <>Budrunden er ferdig: <BidText call={c.call} />{doubledText(c.doubled)} av {SEAT_NAME[c.declarer]}</> : 'Alle passet'}</p>
+            <p className="why">{!noPlay ? 'Spill kortene, eller se hvordan budene dine stemte med systemet.' : c ? 'Motstanderne fikk kontrakten.' : 'Se hvordan budene dine stemte med systemet.'}</p>
             <div className="acts">
-              {c && <button className="btn brass" onClick={startPlay}>Spill kortene</button>}
-              <button className={`btn${c ? ' ghost' : ' brass'}`} onClick={() => go({ view: 'review' })}>Se gjennomgang</button>
+              {!noPlay && <button className="btn brass" onClick={startPlay}>Spill kortene</button>}
+              <button className={`btn${noPlay ? ' brass' : ' ghost'}`} onClick={() => go({ view: 'review' })}>Se gjennomgang</button>
+              {noPlay && <button className="btn ghost" onClick={() => start(session.theme)}>Ny hånd</button>}
               {(() => {
                 const miss = Object.entries(session.evaluations).map(([k, v]) => ({ i: Number(k), v })).filter((x) => x.v.verdict !== 'ok').sort((x, y) => x.i - y.i)[0];
                 return miss ? <button className="btn ghost" onClick={() => rewindTo(miss.i)}>Prøv igjen fra <BidText call={a.calls[miss.i]} /></button> : null;
@@ -387,7 +399,7 @@ export default function App() {
         )}
         {view === 'play' && session && live && (() => {
           const c = contract(session.auction)!;
-          return <PlayView key={playKey} initial={live} help={settings.help} contractCall={c.call} onDone={finishPlay} onProgress={setLive} zoom={settings.zoom} auction={session.auction} defenders={settings.defenders} />;
+          return <PlayView key={playKey} initial={live} help={settings.help} contractCall={c.call} doubled={c.doubled} onDone={finishPlay} onProgress={setLive} zoom={settings.zoom} auction={session.auction} defenders={settings.defenders} />;
         })()}
         {view === 'review' && session && (
           <Review session={session} play={play} analysis={analysis} onNew={() => start(session.theme)} onReplay={() => begin(replay(session))} onPlay={live && !isOver(live) ? () => go({ view: 'play' }) : startPlay} onShare={shareCurrent} shareMsg={shareMsg} onRewind={rewindTo} />
