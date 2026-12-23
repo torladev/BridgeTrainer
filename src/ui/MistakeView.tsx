@@ -203,7 +203,9 @@ function PlayAgain({ m, zoom, label, after, onAnswer, onNext, last }: PartProps 
               ? old && `${cardText(chosen)} gir i snitt ${num(mine.avg - old.avg)} stikk mer enn ${cardText(m.made)}, som du spilte sist.`
               : `${best} gir i snitt ${num(res.all[0].avg - mine.avg)} stikk mer enn ${cardText(chosen)}, når vi prøver mange fordelinger av kortene du ikke ser.`}
           </p>}
-          <p className="why plain"><b>{same ? 'Du spilte det samme sist:' : 'Fra sist:'}</b> {m.why}</p>
+          {same && res.ok
+            ? <p className="why plain">Du spilte det samme sist, og nå regnes det som riktig: analysen tar også hensyn til makkers markeringer.</p>
+            : <p className="why plain"><b>{same ? 'Du spilte det samme sist:' : 'Fra sist:'}</b> {m.why}</p>}
           <p className="why">{res.ok ? after : 'Du får prøve igjen til slutt i runden.'}</p>
         </div>
       </div>

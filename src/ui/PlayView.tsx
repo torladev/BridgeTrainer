@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { type Card, type Seat, SEAT_NAME } from '../engine/cards';
 import { type PlayState, defending, dummyOf, isMine, isOver, legalCards, nsTricks, playOutRest, restStands, toPlay, tricks } from '../play/game';
-import { signalAt, signalText } from '../play/signals';
+import { readAt, signalAt, signalChoice, signalText } from '../play/signals';
 import { type DefenderLevel, defenceHint, robotPlay } from '../play/defense';
-import { bestCards, checkClaim } from '../play/analysis';
+import { bestCards, cardText, checkClaim } from '../play/analysis';
 import { CardTable } from './CardTable';
 import { Scoreboard } from './Scoreboard';
 import { TableInfo } from './TableInfo';
@@ -65,6 +65,18 @@ export function PlayView({ initial, help, contractCall, doubled = '', onDone, on
     return undefined;
   })();
 
+  // Hva makker leser av småkortet du nettopp la
+  const readNote = (() => {
+    if (!def || !help) return undefined;
+    const i = p.plays.length - 1;
+    for (let k = i; k >= collected * 4; k--) {
+      const s = p.plays[k].seat === 'S' ? readAt(p, k) : null;
+      if (s) return `Makker leser ${cardText(s.card)}: ${{ fortsett: 'fortsett', bytt: 'bytt farge', partall: 'partall', oddetall: 'oddetall' }[s.kind]}`;
+    }
+    return undefined;
+  })();
+  const choice = def && help && userTurn ? signalChoice(p, 'S') : null;
+
   // Angre: ta tilbake ditt siste kort (og robotenes kort etter det)
   const lastMine = (() => {
     for (let i = p.plays.length - 1; i >= 0; i--) if (isMine(p, p.plays[i].seat)) return i;
@@ -83,7 +95,7 @@ export function PlayView({ initial, help, contractCall, doubled = '', onDone, on
   // Samle inn stikket etter en kort pause. Når appen spiller for deg, venter den på at du trykker.
   useEffect(() => {
     if (!waiting || auto) return;
-    const id = setTimeout(() => setCollected(completed), signalNote ? 2200 : def ? 1300 : 1000);
+    const id = setTimeout(() => setCollected(completed), signalNote || readNote ? 2200 : def ? 1300 : 1000);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, completed, auto]);
@@ -154,9 +166,9 @@ export function PlayView({ initial, help, contractCall, doubled = '', onDone, on
       : `${claimed ? claimed + ' ' : ''}Ferdig: ${ns} stikk – ${need - ns} bet.`
     : userTurn
       ? def
-        ? p.plays.length ? 'Din tur' : 'Din tur: spill ut det første kortet'
+        ? choice ? `Din tur. ${choice}` : p.plays.length ? 'Din tur' : 'Din tur: spill ut det første kortet'
         : `Din tur: spill fra ${SEAT_NAME[seat]}${seat === dummy ? ' (blindemann)' : ''}`
-      : `${SEAT_NAME[seat === dummy ? declarer : seat]} tenker …`;
+      : readNote ?? `${SEAT_NAME[seat === dummy ? declarer : seat]} tenker …`;
 
   return (
     <section className="view" id="v-play">

@@ -5,7 +5,7 @@ import { explainCall, shownBy } from '../bidding/engine';
 import { type Session, recommendedAuction } from '../bidding/practice';
 import { type PlayState, defending, isMine, leadAdvice, nsTricks, trickWinner, tricks as tricksOf } from '../play/game';
 import { type BestContract, type ContractOdds, type Line, contractOdds, honourName, type PlayAnalysis, type PlayNote, bestContract, bestLine, cardText, contractScore, explainNote, explainSafer, planSummary, recoveredBy, suggestion, unlucky } from '../play/analysis';
-import { missedSignals, signalText } from '../play/signals';
+import { signalReview, signalText } from '../play/signals';
 import { BidText, doubledText } from './Bid';
 import { LineViewer } from './LineViewer';
 
@@ -160,15 +160,25 @@ function DefenceResult({ play, level, call, doubled, analysis, errors }: { play:
   );
 }
 
-/** Markeringene dine: ett eksempel der et annet småkort hadde fortalt makker mer. */
+/** Markeringene dine: hvor mange som stemte, og ett eksempel der kortet sa noe annet enn hånden din. */
 function Signals({ play }: { play: PlayState }) {
-  const missed = missedSignals(play, 'S');
-  if (!missed.length) return null;
+  const { total, missed } = signalReview(play, 'S');
+  if (!total) return null;
+  if (!missed.length)
+    return <li><b>Markeringene dine:</b> {total === 1 ? 'du markerte én gang, og kortet stemte med hånden din.' : `alle ${total} stemte med hånden din.`} Makker kunne stole på dem.</li>;
   const m = missed[0];
+  // Hva makker gjorde neste gang makker spilte ut
+  const next = tricksOf(play).completed.find((t, i) => i > Math.floor(m.index / 4) && t.cards[0].seat === 'N');
+  const led = next?.cards[0].card.suit;
+  const no = next ? tricksOf(play).completed.indexOf(next) + 1 : 0;
+  const after =
+    m.signal.kind === 'fortsett' && led && led !== m.card.suit ? ` Makker spilte ${SUIT_NAME[led]} i stikk ${no} i stedet for å fortsette.`
+    : m.signal.kind === 'bytt' && led === m.card.suit ? ` Makker fortsatte med fargen i stikk ${no}.`
+    : '';
   return (
     <li>
-      <b>Markering i stikk {Math.floor(m.index / 4) + 1}:</b> du la {cardText(m.card)}. Med {cardText(m.signal.card)} hadde du fortalt makker mer – {signalText(m.signal)}.
-      {missed.length > 1 && ` Det samme gjaldt i ${missed.length - 1} stikk til.`} Det er ingen feil, men en vane å øve på.
+      <b>Markering i stikk {Math.floor(m.index / 4) + 1}:</b> makker leste {cardText(m.card)} slik: {signalText(m.read)}. Hånden din tilsa {cardText(m.signal.card)} – {signalText(m.signal)}.{after}
+      {total > 1 && ` ${total - missed.length} av ${total} markeringer stemte.`}
     </li>
   );
 }
