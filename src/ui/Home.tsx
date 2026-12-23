@@ -1,5 +1,5 @@
 import type { DefenderLevel } from '../play/defense';
-import { THEMES, type ThemeId } from '../bidding/practice';
+import { DEFENCE_THEME, THEMES, type ThemeId } from '../bidding/practice';
 
 export interface Settings {
   help: boolean;
@@ -77,6 +77,7 @@ export function Home({ progress, onStart, resume, games, onHistory, puzzles, lea
 
       <div className="group">
         <h2><span className="red" aria-hidden="true">♥</span> Spill</h2>
+        <Tile title={DEFENCE_THEME.title} desc={DEFENCE_THEME.desc} onClick={() => onStart('motspill')} />
         <Tile title="Spilleføring" desc="Oppgaver der du finner planen." onClick={() => onGo('puzzles')}>
           <Score done={puzzles.solved} of={puzzles.total} unit="løst" />
         </Tile>

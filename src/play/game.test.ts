@@ -37,7 +37,7 @@ describe('spillmotor', () => {
   });
 });
 
-import { defenderCard } from './defense';
+import { robotPlay } from './defense';
 
 describe('motstandernes nivå', () => {
   it('sterk og lett motspiller spiller bare lovlige kort gjennom et helt spill', async () => {
@@ -47,7 +47,7 @@ describe('motstandernes nivå', () => {
       while (!isOver(p)) {
         const seat = toPlay(p);
         const legal = legalCards(p, seat);
-        const card = seat === 'E' || seat === 'W' ? await defenderCard(p, seat, level) : legal[0];
+        const card = seat === 'E' || seat === 'W' ? await robotPlay(p, seat, level) : legal[0];
         expect(legal.some((c) => sameCard(c, card))).toBe(true);
         p.plays.push({ seat, card });
       }

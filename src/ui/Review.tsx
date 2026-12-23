@@ -3,8 +3,9 @@ import { type Hand, type Seat, type Strain, SEAT_NAME, SUITS_DESC, SUIT_NAME, SU
 import { bidRank, contract, seatAt, strain as strainOf, level as levelOf } from '../engine/auction';
 import { explainCall, shownBy } from '../bidding/engine';
 import { type Session, recommendedAuction } from '../bidding/practice';
-import { type PlayState, nsTricks, trickWinner, tricks as tricksOf } from '../play/game';
+import { type PlayState, defending, isMine, leadAdvice, nsTricks, trickWinner, tricks as tricksOf } from '../play/game';
 import { type BestContract, type ContractOdds, type Line, contractOdds, honourName, type PlayAnalysis, type PlayNote, bestContract, bestLine, cardText, contractScore, explainNote, explainSafer, planSummary, recoveredBy, suggestion, unlucky } from '../play/analysis';
+import { missedSignals, signalText } from '../play/signals';
 import { BidText, doubledText } from './Bid';
 import { LineViewer } from './LineViewer';
 
@@ -65,6 +66,8 @@ function Suggestion({ play, note, max = 5 }: { play: PlayState; note: PlayNote; 
   const lines = note.lines!;
   const alt = note.best[note.best.length - 1];
   const actual = nsTricks(play);
+  const them = defending(play) ? 'spillefører' : 'motspillet';
+  const Best = defending(play) ? 'beste spill fra spillefører' : 'beste motspill';
   if (!steps.length) return null;
   return (
     <div className="sugg">
@@ -75,8 +78,8 @@ function Suggestion({ play, note, max = 5 }: { play: PlayState; note: PlayNote; 
       <ol>{steps.map((x, i) => <li key={i}>{x.replace(/^Stikk \d+: /, '')}</li>)}</ol>
       <p className="why" style={{ margin: '4px 0 0' }}>
         {actual > lines.yours.ns
-          ? `Du fikk ${actual} stikk fordi motspillet gjorde feil senere. Mot beste motspill hadde ${cardText(note.card)} gitt ${lines.yours.ns}, mens ${cardText(alt)} sikrer ${lines.better.ns} uansett hva motspillet gjør.`
-          : 'Begge er regnet med perfekt motspill herfra, så det ekstra stikket kan ikke motspillet ta fra deg.'}
+          ? `Du fikk ${actual} stikk fordi ${them} gjorde feil senere. Mot ${Best} hadde ${cardText(note.card)} gitt ${lines.yours.ns}, mens ${cardText(alt)} sikrer ${lines.better.ns} uansett hva ${them} gjør.`
+          : `Begge er regnet med perfekt spill herfra, så det ekstra stikket kan ikke ${them} ta fra deg.`}
       </p>
       <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => setOpen(true)}>Vis stikk for stikk</button>
     </div>
@@ -123,6 +126,53 @@ interface Props {
   onRewind: (index: number) => void;
 }
 
+/** Motspillet: hvordan gikk det, hva var mulig, og hva med utspillet? */
+function DefenceResult({ play, level, call, doubled, analysis, errors }: { play: PlayState; level: number; call: string; doubled: '' | 'X' | 'XX'; analysis: PlayAnalysis | null; errors: number }) {
+  const ns = nsTricks(play);
+  const ew = 13 - ns;
+  const need = level + 6;
+  const target = 14 - need;
+  const beaten = ns >= target;
+  const lead = play.plays[0];
+  const advice = lead.seat === 'S' ? leadAdvice({ ...play, plays: [] }, 'S') : null;
+  const same = advice && advice.card.suit === lead.card.suit && advice.card.rank === lead.card.rank;
+  const leadCost = analysis?.notes.find((n) => n.index === 0);
+  return (
+    <>
+      <li>
+        <b>
+          <BidText call={call} />{doubledText(doubled)} av {SEAT_NAME[play.declarer]}: de tok {ew} stikk –{' '}
+          {beaten ? `${need - ew} bet. Dere beitet kontrakten!` : `kontrakten står${ew > need ? ` med ${ew - need} overstikk` : ''}.`}
+        </b>{' '}
+        Dere tok {ns} stikk og trengte {target} for å beite den.{' '}
+        {!analysis ? 'Analyserer spillet …'
+          : ns > analysis.start ? `Med beste spill fra alle hadde dere fått ${analysis.start}, så spillefører hjalp dere.${errors ? ' Du kunne likevel tatt flere – se under.' : ''}`
+          : ns < analysis.start ? `Med beste spill fra alle kunne dere tatt ${analysis.start}${analysis.start >= target && !beaten ? ', og da hadde kontrakten gått bet' : ''}.`
+          : `Det er like mange som er mulig med beste spill fra alle.${!beaten ? ' Kontrakten kunne ikke beites.' : ''}`}
+      </li>
+      {advice && (
+        <li>
+          <b>Utspillet:</b> du spilte ut {cardText(lead.card)}{same ? ', som er standardutspillet' : `. Standardutspillet er ${cardText(advice.card)}`}. {advice.reason}
+          {same && leadCost ? ' Akkurat her kostet det et stikk, men det kunne du ikke vite.' : ''}
+        </li>
+      )}
+    </>
+  );
+}
+
+/** Markeringene dine: ett eksempel der et annet småkort hadde fortalt makker mer. */
+function Signals({ play }: { play: PlayState }) {
+  const missed = missedSignals(play, 'S');
+  if (!missed.length) return null;
+  const m = missed[0];
+  return (
+    <li>
+      <b>Markering i stikk {Math.floor(m.index / 4) + 1}:</b> du la {cardText(m.card)}. Med {cardText(m.signal.card)} hadde du fortalt makker mer – {signalText(m.signal)}.
+      {missed.length > 1 && ` Det samme gjaldt i ${missed.length - 1} stikk til.`} Det er ingen feil, men en vane å øve på.
+    </li>
+  );
+}
+
 /** Motstanderne fikk kontrakten: var det riktig å la dem spille? */
 function Theirs({ call, doubled, declarer, best }: { call: string; doubled: '' | 'X' | 'XX'; declarer: Seat; best: BestContract }) {
   const st = strainOf(call) as Strain;
@@ -167,7 +217,7 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
   const [best, setBest] = useState<BestContract | null>(null);
   const tricks = play ? tricksOf(play).completed : [];
   const costIdx = (i: number) => analysis?.notes.filter((n) => Math.floor(n.index / 4) === i) ?? [];
-  const firstCost = tricks.findIndex((_, i) => costIdx(i).some((n) => n.seat === 'N' || n.seat === 'S'));
+  const firstCost = tricks.findIndex((_, i) => costIdx(i).some((n) => isMine(play!, n.seat)));
   const [sel, setSel] = useState(Math.max(0, firstCost));
   useEffect(() => setSel(Math.max(0, firstCost)), [firstCost]);
   useEffect(() => {
@@ -198,7 +248,8 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
   const level = c ? levelOf(c.call) : 0;
   const trump = c ? (strainOf(c.call) as Strain) : 'N';
   const made = play ? nsTricks(play) : 0;
-  const nsNotes = analysis?.notes.filter((n) => n.seat === 'N' || n.seat === 'S') ?? [];
+  const nsNotes = analysis?.notes.filter((n) => play && isMine(play, n.seat)) ?? [];
+  const taken = 13 - made; // stikk til Øst/Vest
   const realErrors = nsNotes.filter((n) => !unlucky(n));
 
   const center = () => {
@@ -221,7 +272,7 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
     return (
       <div className="badge">
         {c ? <BidText call={c.call} /> : 'Pass'}
-        <small>{c ? `${doubledText(c.doubled).trim()} av ${SEAT_NAME[c.declarer]}${play ? ` · ${made} stikk` : ''}` : 'Alle passet'}</small>
+        <small>{c ? `${doubledText(c.doubled).trim()} av ${SEAT_NAME[c.declarer]}${play ? ` · ${theirs ? taken : made} stikk` : ''}` : 'Alle passet'}</small>
       </div>
     );
   };
@@ -249,13 +300,14 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'tips'} onClick={() => setTab('tips')}>Tips</button>
           <button role="tab" aria-selected={tab === 'bud'} onClick={() => setTab('bud')}>Budrunden</button>
-          {play && <button role="tab" aria-selected={tab === 'spill'} onClick={() => setTab('spill')}>Spilleføringen</button>}
+          {play && <button role="tab" aria-selected={tab === 'spill'} onClick={() => setTab('spill')}>{theirs ? 'Motspillet' : 'Spilleføringen'}</button>}
         </div>
         <div className="pc">
           {tab === 'tips' && (
             <>
               <ul>
-                {play && c && (
+                {play && c && theirs && <DefenceResult play={play} level={level} call={c.call} doubled={c.doubled} analysis={analysis} errors={realErrors.length} />}
+                {play && c && !theirs && (
                   <li>
                     <b>
                       <BidText call={c.call} />{doubledText(c.doubled)} av {SEAT_NAME[c.declarer]}: {made} stikk –{' '}
@@ -272,27 +324,28 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                       : 'Analyserer spillet …'}
                   </li>
                 )}
-                {theirs && c && best && <Theirs call={c.call} doubled={c.doubled} declarer={c.declarer} best={best} />}
+                {theirs && c && best && (evs.length > 0 || !play) && <Theirs call={c.call} doubled={c.doubled} declarer={c.declarer} best={best} />}
                 {c && !theirs && (play || evs.length > 0) && <li><b>Planen:</b> {planSummary(deal, trump, c.declarer, level)}</li>}
                 {play && analysis && (
                   analysis.safer === undefined ? (
-                    <li className="why">Leter etter sikrere spill …</li>
+                    <li className="why">{theirs ? 'Leter etter bedre motspill …' : 'Leter etter sikrere spill …'}</li>
                   ) : analysis.safer.filter((x) => !realErrors.some((n) => n.index === x.index)).length === 0 ? (
-                    realErrors.length === 0 && <li>Vi fant ingen spilleføring som ga flere stikk uansett fordeling. Bra spilt!</li>
+                    realErrors.length === 0 && <li>{theirs ? 'Vi fant ingen kort som klart ville gitt dere flere stikk. Bra motspill!' : 'Vi fant ingen spilleføring som ga flere stikk uansett fordeling. Bra spilt!'}</li>
                   ) : (
                     analysis.safer
                       .filter((x) => !realErrors.some((n) => n.index === x.index))
                       .sort((a, b) => Number(b.guaranteed) - Number(a.guaranteed) || b.gain - a.gain)
                       .slice(0, 2)
-                      .map((x) => <li key={`s${x.index}`}><b>Stikk {Math.floor(x.index / 4) + 1}:</b> {explainSafer(x)}</li>)
+                      .map((x) => <li key={`s${x.index}`}><b>Stikk {Math.floor(x.index / 4) + 1}:</b> {explainSafer(x, theirs)}</li>)
                   )
                 )}
-                {[...realErrors, ...nsNotes.filter(unlucky)].slice(0, 3).map((n) => (
+                {[...realErrors, ...nsNotes.filter((n) => unlucky(n) && !(theirs && n.index === 0))].slice(0, 3).map((n) => (
                   <li key={n.index}>
                     <b>Stikk {Math.floor(n.index / 4) + 1}:</b> {explainNote(play!, n, analysis?.notes)}
                     {n.lines && !unlucky(n) && <Suggestion play={play!} note={n} max={4} />}
                   </li>
                 ))}
+                {play && theirs && <Signals play={play} />}
                 {misses.map((m) => (
                   <li key={m.i}>
                     <b>Du meldte <BidText call={m.call} />, systemet anbefaler <BidText call={m.recommended.call} />.</b> {m.text.replace(/^Systemet anbefaler [^.]*\. /, '')}
@@ -360,8 +413,8 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                 })()}
               </ul>
               <div className="acts">
-                {c && !theirs && !play && <button className="btn brass" onClick={onPlay}>Spill kortene</button>}
-                <button className={`btn${c && !theirs && !play ? '' : ' brass'}`} onClick={onNew}>Ny hånd</button>
+                {c && !play && <button className="btn brass" onClick={onPlay}>{theirs ? 'Spill motspill' : 'Spill kortene'}</button>}
+                <button className={`btn${c && !play ? '' : ' brass'}`} onClick={onNew}>Ny hånd</button>
                 <button className="btn ghost" onClick={onReplay}>Prøv samme hånd igjen</button>
                 <button className="btn ghost" onClick={onShare}>Del spillet</button>
               </div>
@@ -407,16 +460,18 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
           })()}
           {tab === 'spill' && play && (
             <>
-              <p className="why" style={{ marginTop: 0 }}>Analysen regner med at alle spiller perfekt. Rødt: kortet kostet et stikk. Rød kant: det ville kostet, men motspillet ga stikket tilbake. Grått: rimelig spill, men uflaks med fordelingen. Blått: det fantes et sikrere spill. Gult: motspillet ga dere et stikk.</p>
+              <p className="why" style={{ marginTop: 0 }}>{theirs
+                ? 'Analysen regner med at alle spiller perfekt. Rødt: kortet ditt kostet et stikk. Rød kant: det ville kostet, men spillefører ga stikket tilbake. Grått: rimelig, men uflaks med fordelingen. Prikket: makker kostet et stikk. Blått: det fantes et bedre kort. Gult: spillefører ga dere et stikk.'
+                : 'Analysen regner med at alle spiller perfekt. Rødt: kortet kostet et stikk. Rød kant: det ville kostet, men motspillet ga stikket tilbake. Grått: rimelig spill, men uflaks med fordelingen. Blått: det fantes et sikrere spill. Gult: motspillet ga dere et stikk.'}</p>
               <div className="tl">
                 {tricks.map((tr, i) => {
                   const notes = costIdx(i);
-                  const mine = notes.filter((n) => n.seat === 'N' || n.seat === 'S');
+                  const mine = notes.filter((n) => isMine(play, n.seat));
                   const all = analysis?.notes ?? [];
                   const cls = mine.length
                     ? mine.every(unlucky) ? 'unlucky' : mine.every((n) => recoveredBy(n, all) || unlucky(n)) ? 'cost recovered' : 'cost'
                     : analysis?.safer?.some((x) => Math.floor(x.index / 4) === i) ? 'safer'
-                    : notes.length ? 'gift' : tr.winner === 'N' || tr.winner === 'S' ? 'ns' : '';
+                    : notes.some((n) => n.seat === 'E' || n.seat === 'W') ? 'gift' : notes.length ? 'partner' : tr.winner === 'N' || tr.winner === 'S' ? 'ns' : '';
                   return (
                     <button key={i} className={cls} aria-pressed={i === sel} onClick={() => setSel(i)} aria-label={`Stikk ${i + 1}`}>{i + 1}</button>
                   );
@@ -430,11 +485,11 @@ export function Review({ session, play, analysis, onNew, onReplay, onPlay, onSha
                     <div key={n.index}>
                       <p style={{ margin: '6px 0 0' }}>{explainNote(play, n, analysis?.notes)}</p>
                       {n.lines && <Suggestion play={play} note={n} />}
-                      {(n.seat === 'N' || n.seat === 'S') && <Why play={play} note={n} />}
+                      {isMine(play, n.seat) && <Why play={play} note={n} />}
                     </div>
                   ))}
                   {analysis?.safer?.filter((x) => Math.floor(x.index / 4) === sel).map((x) => (
-                    <p key={`s${x.index}`} style={{ margin: '6px 0 0' }}>{explainSafer(x)}</p>
+                    <p key={`s${x.index}`} style={{ margin: '6px 0 0' }}>{explainSafer(x, theirs)}</p>
                   ))}
                   {analysis && costIdx(sel).length === 0 && !analysis.safer?.some((x) => Math.floor(x.index / 4) === sel) && <p className="why" style={{ marginTop: 6 }}>Ingen stikk gikk tapt i dette stikket.</p>}
                 </>

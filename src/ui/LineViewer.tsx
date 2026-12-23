@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { type Seat, SEAT_NAME, SUIT_SYMBOL, isRed, rankLabel } from '../engine/cards';
-import { type PlayState, nsTricks } from '../play/game';
+import { type PlayState, defending, nsTricks } from '../play/game';
 import { type PlayNote, cardText, lineSteps } from '../play/analysis';
 import { useBackCloses } from './nav';
 
@@ -60,7 +60,7 @@ export function LineViewer({ play, note, onClose }: { play: PlayState; note: Pla
               ))}
             </div>
             <p style={{ margin: '10px 0 2px' }}>{step.text}</p>
-            <p className="why" style={{ margin: '0 0 8px' }}>Etter stikket: dere {nsNow}, motspillet {ewNow}.</p>
+            <p className="why" style={{ margin: '0 0 8px' }}>Etter stikket: dere {nsNow}, {defending(play) ? 'spillefører' : 'motspillet'} {ewNow}.</p>
           </>
         )}
         <div className="modal-nav">

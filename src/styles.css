@@ -38,7 +38,7 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
 
 /* Bordet */
 .rail { background: var(--wood); border-radius: clamp(36px, 9vw, 140px); padding: 11px; box-shadow: inset 0 2px 0 rgba(255,255,255,.25), inset 0 -3px 0 rgba(0,0,0,.25), 0 8px 20px rgba(0,0,0,.25); min-height: 0; }
-.felt { position: relative; height: 100%; border-radius: clamp(26px, 8vw, 130px); background: radial-gradient(ellipse at 50% 45%, #2d6650 0%, var(--felt) 50%, var(--deep) 100%); box-shadow: inset 0 0 0 2px #0e2a1b, inset 0 0 50px rgba(0,0,0,.45); overflow: hidden; color: #f3efe4; }
+.felt { position: relative; height: 100%; border-radius: clamp(26px, 8vw, 130px); background: radial-gradient(ellipse at 50% 45%, #2d6650 0%, var(--felt) 50%, var(--deep) 100%); box-shadow: inset 0 0 0 2px #0e2a1b, inset 0 0 50px rgba(0,0,0,.45); overflow: hidden; overflow: clip; color: #f3efe4; }
 .cd { position: absolute; left: 0; top: 0; border-radius: 6px; box-shadow: 0 2px 5px rgba(0,0,0,.4); transition: transform .55s cubic-bezier(.2,.8,.25,1), opacity .3s; will-change: transform; }
 .noanim .cd { transition: none; }
 .bk { background: var(--back) center / 100% 100%; border: 1.5px solid #f3efe4; }
@@ -260,9 +260,14 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
   .tab { min-height: 32px; font-size: 17px; }
   .bc { min-height: 42px; font-size: 18px; }
   .call { min-height: 36px; }
-  #v-play { grid-template-rows: none; grid-template-columns: minmax(0, 1fr) minmax(190px, 28%); }
-  .playbar { grid-template-columns: 1fr; align-content: center; gap: 8px; }
-  .playbar .acts { flex-direction: column; align-items: stretch; }
+  #v-play { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(210px, 30%); }
+  .playbar { grid-template-columns: 1fr; align-content: safe center; gap: 6px; padding: 8px 10px; overflow-y: auto; }
+  .playbar .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .playbar .acts .btn { padding: 5px 4px; font-size: 13px; line-height: 1.15; }
+  .pcontract { font-size: 17px; }
+  .sbx b { font-size: 22px; }
+  .sbx small { font-size: 10px; }
+  .pstatus { font-size: 14px; }
   #v-rev { grid-template-rows: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rail { border-radius: 26px; padding: 7px; }
   .felt { border-radius: 20px; }
@@ -359,3 +364,7 @@ main { min-height: 0; padding: 0 max(3vw, 10px, env(safe-area-inset-right, 0px))
   .logo { font-size: 18px; }
   .top nav button, .top [role=tablist] button { padding-left: 9px; padding-right: 9px; font-size: 12px; }
 }
+
+/* Makkers markering står ved navnet hans når kortet legges */
+.seat.note { background: #f3efe4; color: #1c1f1d; padding: 3px 10px; border-radius: 999px; z-index: 30; }
+.tl .partner { background: transparent; color: var(--muted); border: 2px dotted var(--muted); }

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { SEAT_NAME } from './engine/cards';
 import { type Call, contract, isFinished, seatAt, toAct } from './engine/auction';
-import { explainCall, explainCandidate, shownSoFar } from './bidding/engine';
-import { type Session, type ThemeId, THEMES, makeCall, newSession, replay, restoreSession, rewind } from './bidding/practice';
+import { explainCall, explainCandidate, shownBy, shownSoFar } from './bidding/engine';
+import { type Session, type ThemeId, themeTitle, makeCall, newDefenceSession, newSession, replay, restoreSession, rewind } from './bidding/practice';
 import { Table } from './ui/Table';
 import { AuctionBox } from './ui/AuctionBox';
 import { BiddingBox } from './ui/BiddingBox';
@@ -12,7 +12,7 @@ import { BidText, doubledText } from './ui/Bid';
 import { usePersisted } from './ui/storage';
 import { PlayView } from './ui/PlayView';
 import { type PlayState, isOver } from './play/game';
-import { type PlayAnalysis, analyse, findSaferPlays } from './play/analysis';
+import { type PlayAnalysis, analyse, ddTotal, findSaferPlays } from './play/analysis';
 import type { Strain } from './engine/cards';
 import { History, recordToPbn } from './ui/History';
 import { type GameRecord, loadCurrent, saveCurrent, shareText, upsertGame } from './ui/history';
@@ -33,6 +33,14 @@ const currentConfig = (): SystemConfig => ({ ...cfg });
 type Info = { kind: 'call' | 'verdict'; index: number } | null;
 const VERDICT = { ok: '✓ Riktig', warn: '! Akseptabelt', bad: '✗ Ikke helt' } as const;
 
+/** Kortene på bordet etter budrunden, med det alle har vist. Null når alle passet. */
+function tableFor(s: Session, plays: PlayState['plays']): PlayState | null {
+  const c = contract(s.auction);
+  if (!c) return null;
+  const a = s.auction;
+  return { deal: s.deal, trump: c.call[1] as Strain, declarer: c.declarer, plays, shown: { N: shownBy(a, 'N'), E: shownBy(a, 'E'), S: shownBy(a, 'S'), W: shownBy(a, 'W') } };
+}
+
 /** Spillet som lå på bordet da appen ble lukket. */
 function restoreCurrent(): { session: Session; id: string; live: PlayState | null } | null {
   const g = loadCurrent();
@@ -40,8 +48,7 @@ function restoreCurrent(): { session: Session; id: string; live: PlayState | nul
   try {
     const deal = parseDealPbn(g.deal);
     const session = { ...restoreSession(g.theme, g.seed, deal, g.dealer, g.calls, !!g.opps), retry: g.retry };
-    const c = contract(session.auction);
-    const live = c && g.plays ? { deal, trump: c.call[1] as Strain, declarer: c.declarer, plays: g.plays } : null;
+    const live = g.plays ? tableFor(session, g.plays) : null;
     return { session, id: g.id, live };
   } catch {
     return null;
@@ -123,14 +130,13 @@ export default function App() {
   const openGame = (g: GameRecord) => {
     const deal = parseDealPbn(g.deal);
     const s = restoreSession(g.theme, g.seed, deal, g.dealer, g.calls, !!g.opps);
-    const c = contract(s.auction);
     clearTimeout(timer.current);
     setSession(s);
     setDealKey(g.id);
     setSelected(null);
     setInfo(null);
     setAnalysis(null);
-    const p = c && g.plays.length ? { deal, trump: c.call[1] as Strain, declarer: c.declarer, plays: g.plays } : null;
+    const p = g.plays.length ? tableFor(s, g.plays) : null;
     const over = !!p && isOver(p);
     setLive(p);
     setPlay(over ? p : null);
@@ -151,7 +157,8 @@ export default function App() {
     clearTimeout(timer.current);
     setSession(s);
     setDealKey(`${s.seed}-${Date.now()}`);
-    setAnim({ from: 0, base: 1300 });
+    // I motspilløvelsen er budrunden ferdig og skal bare leses
+    setAnim({ from: s.theme === 'motspill' ? 999 : 0, base: 1300 });
     setSelected(null);
     setInfo(null);
     setLanding(false);
@@ -180,9 +187,9 @@ export default function App() {
 
   const startPlay = () => {
     if (!session) return;
-    const c = contract(session.auction);
-    if (!c) return;
-    setLive({ deal: session.deal, trump: c.call[1] as Strain, declarer: c.declarer, plays: [] });
+    const table = tableFor(session, []);
+    if (!table) return;
+    setLive(table);
     setPlay(null);
     setAnalysis(null);
     setPlayKey((k) => k + 1);
@@ -208,7 +215,16 @@ export default function App() {
     if (play) runAnalysis(play);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const start = (t: ThemeId) => begin(newSession(t, undefined, settings.opps));
+  const dealing = useRef(false);
+  const start = (t: ThemeId) => {
+    if (t !== 'motspill') return begin(newSession(t, undefined, settings.opps));
+    if (dealing.current) return;
+    dealing.current = true;
+    newDefenceSession((s) => ddTotal(tableFor(s, [])!))
+      .catch(() => newSession('motspill'))
+      .then(begin)
+      .finally(() => { dealing.current = false; });
+  };
 
   const send = () => {
     if (!session || !selected) return;
@@ -234,8 +250,8 @@ export default function App() {
 
   const finished = session ? isFinished(session.auction) : false;
   const final = finished && session ? contract(session.auction) : null;
-  // Motstanderne fikk kontrakten, eller alle passet: da er det ingen kort å spille
-  const noPlay = finished && (!final || final.declarer === 'E' || final.declarer === 'W');
+  const noPlay = finished && !final; // alle passet
+  const defence = final?.declarer === 'E' || final?.declarer === 'W';
   // Skjermen kan komme fra tilbake-knappen, så den må passe med spillet vi har nå
   const view = !['bid', 'play', 'review'].includes(screen.view) ? screen.view
     : !session ? 'home'
@@ -245,7 +261,6 @@ export default function App() {
   const lesson = LESSONS.find((l) => l.id === screen.id);
   const unfinished = !!session && !noPlay && !play;
   const myTurn = !!session && !finished && toAct(session.auction) === 'S';
-  const theme = THEMES.find((t) => t.id === session?.theme);
 
   const sheet = () => {
     if (!session) return null;
@@ -315,9 +330,9 @@ export default function App() {
           <div className="bigc">{c ? <BidText call={c.call} /> : 'Pass'}</div>
           <div>
             <p className="mean">{c ? <>Budrunden er ferdig: <BidText call={c.call} />{doubledText(c.doubled)} av {SEAT_NAME[c.declarer]}</> : 'Alle passet'}</p>
-            <p className="why">{!noPlay ? 'Spill kortene, eller se hvordan budene dine stemte med systemet.' : c ? 'Motstanderne fikk kontrakten.' : 'Se hvordan budene dine stemte med systemet.'}</p>
+            <p className="why">{defence ? `Spill motspill. Dere trenger ${14 - Number(c!.call[0]) - 6} stikk for å beite kontrakten.` : c ? 'Spill kortene, eller se hvordan budene dine stemte med systemet.' : 'Se hvordan budene dine stemte med systemet.'}</p>
             <div className="acts">
-              {!noPlay && <button className="btn brass" onClick={startPlay}>Spill kortene</button>}
+              {!noPlay && <button className="btn brass" onClick={startPlay}>{defence ? 'Spill motspill' : 'Spill kortene'}</button>}
               <button className={`btn${noPlay ? ' brass' : ' ghost'}`} onClick={() => go({ view: 'review' })}>Se gjennomgang</button>
               {noPlay && <button className="btn ghost" onClick={() => start(session.theme)}>Ny hånd</button>}
               {(() => {
@@ -383,7 +398,7 @@ export default function App() {
           return <LessonView lesson={lesson} onPractice={() => lesson.practice && practice(lesson.practice.target)} onBack={() => go({ view: 'lessons' })} onNext={next ? () => openLesson(next) : null} />;
         })()}
         {view === 'bid' && session && (
-          <section className="view" id="v-bid" aria-label={theme?.title}>
+          <section className="view" id="v-bid" aria-label={themeTitle(session.theme)}>
             <Table deal={session.deal} dealKey={dealKey} showHp={settings.showHp}>
               <AuctionBox
                 auction={session.auction}
